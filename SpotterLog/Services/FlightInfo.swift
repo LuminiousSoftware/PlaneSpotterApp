@@ -13,15 +13,19 @@ struct FlightRoute: Decodable, Sendable {
             [iata_code, icao_code].compactMap { $0 }.first { !$0.isEmpty } ?? "—"
         }
 
-        func distance(from plane: Aircraft) -> String? {
+        var point: Point? {
             guard let latitude, let longitude, abs(latitude) <= 90, abs(longitude) <= 180 else { return nil }
-            let point = Point(lat: latitude, lon: longitude)
+            return Point(lat: latitude, lon: longitude)
+        }
+
+        func distance(from plane: Aircraft) -> String? {
+            guard let point else { return nil }
             return Aircraft.reading(point.distanceNM(to: Point(lat: plane.lat, lon: plane.lon)), " NM")
         }
     }
 
     struct Airline: Decodable, Sendable { let name: String }
-    let callsign_iata: String?
+    let callsign, callsign_icao, callsign_iata: String?
     let airline: Airline?
     let origin, destination: Airport
 
@@ -33,13 +37,23 @@ struct FlightRoute: Decodable, Sendable {
                           country_name: "Spain", name: "Adolfo Suárez Madrid–Barajas Airport",
                           latitude: 40.4722, longitude: -3.5608)
         let inbound = ["341001", "341002"].contains(id)
-        return FlightRoute(callsign_iata: nil, airline: nil, origin: inbound ? mad : agp,
+        return FlightRoute(callsign: nil, callsign_icao: nil, callsign_iata: nil, airline: nil, origin: inbound ? mad : agp,
                            destination: inbound ? agp : mad)
     }
 }
 
 struct Airframe: Decodable, Sendable {
-    let type, icao_type, manufacturer, registration, registered_owner, registered_owner_country_name: String?
+    let mode_s, type, icao_type, manufacturer, registration, registered_owner, registered_owner_country_name: String?
+
+    func agrees(with plane: Aircraft) -> Bool {
+        if let mode_s, mode_s.lowercased() != plane.id { return false }
+        if let type = plane.t, let icao_type, type.uppercased() != icao_type.uppercased() { return false }
+        if let r = plane.r, let registration {
+            func clean(_ text: String) -> String { text.uppercased().filter { $0.isLetter || $0.isNumber } }
+            return clean(r) == clean(registration)
+        }
+        return true
+    }
 }
 
 enum FlightInfo {
@@ -81,5 +95,46 @@ enum FlightInfo {
         guard id.wholeMatch(of: #/[a-fA-F0-9]{6}/#) != nil,
               let data = try await request("aircraft/\(id.uppercased())") else { return nil }
         return try decodeAirframe(data)
+    }
+}
+
+extension Point {
+    func bearing(to other: Point) -> Double {
+        let factor = Double.pi / 180
+        let delta = (other.lon - lon) * factor
+        let a = lat * factor
+        let b = other.lat * factor
+        return atan2(sin(delta) * cos(b), cos(a) * sin(b) - sin(a) * cos(b) * cos(delta)) / factor
+    }
+}
+
+extension FlightRoute {
+    enum Check: String {
+        case plausible = "Estimated route"
+        case missing = "Route can’t be checked"
+        case mismatch = "Callsign mismatch"
+        case position = "Position conflicts with published route"
+        case direction = "Track conflicts with published route"
+    }
+
+    // Reject implausible database matches. Geometry cannot confirm a filed flight plan.
+    func check(_ plane: Aircraft) -> Check {
+        guard let code = FlightInfo.callsign(plane),
+              [callsign, callsign_icao, callsign_iata].compactMap({ $0?.uppercased() }).contains(code)
+        else { return .mismatch }
+        guard let a = origin.point, let b = destination.point else { return .missing }
+        let length = a.distanceNM(to: b)
+        guard length > 2 else { return .missing }
+        let p = plane.position
+        let start = a.distanceNM(to: p), end = b.distanceNM(to: p)
+        if case .ground = plane.alt_baro { return min(start, end) <= 5 ? .plausible : .position }
+        if min(start, end) <= 20 { return .plausible }
+        let radians = Double.pi / 180
+        let delta = (a.bearing(to: p) - a.bearing(to: b)) * radians
+        let cross = abs(asin(sin(start / 3440.065) * sin(delta))) * 3440.065
+        let margin = min(300, max(35, length * 0.12))
+        guard cross <= margin, max(start, end) <= length + min(60, margin) else { return .position }
+        guard let track = plane.track, (0...360).contains(track), (plane.gs ?? 0) > 60 else { return .missing }
+        return cos((track - p.bearing(to: b)) * radians) > 0 ? .plausible : .direction
     }
 }

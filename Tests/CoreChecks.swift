@@ -4,6 +4,7 @@ import Foundation
 struct CoreChecks {
     @MainActor static func main() async throws {
         try await checkRadarResume()
+        try checkFlightDetails()
         let planes = ADSBService.mock
         precondition(planes.count == 5 && planes.filter(\.rare).count == 3)
         precondition(Aircraft.runway(planes) == "13")

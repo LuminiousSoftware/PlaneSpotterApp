@@ -22,12 +22,13 @@ struct RadarView: View {
     var body: some View {
         @Bindable var model = model
         let live = LiveSession(mock: model.mock, active: phase == .active, token: model.session)
-        let query = Query(area: model.area, live: live, interval: preferences.interval)
+        let query = Query(area: model.searchArea, live: live, interval: preferences.interval)
         let visible = model.visible
         RadarMap(model: model, planes: visible, highlight: preferences.highlight,
                  tint: preferences.tint, size: preferences.size, satellite: preferences.satellite,
                  labels: preferences.labels,
-                 target: model.center, recenter: recenter)
+                 target: model.center, recenter: recenter, selectedID: model.selected?.id,
+                 follow: model.following ? model.current : nil, trail: model.trail.points)
             .ignoresSafeArea()
             .overlay(alignment: .top) {
                 HStack(spacing: 10) {
@@ -40,7 +41,7 @@ struct RadarView: View {
                             }
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("\(visible.count) in view").font(.headline.monospacedDigit())
-                                Text(model.message).font(.caption).foregroundStyle(.secondary)
+                                Text("Search flights").font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Image(systemName: "magnifyingglass")
@@ -71,31 +72,19 @@ struct RadarView: View {
                 .padding(.top, 6)
             }
             .overlay(alignment: .bottom) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(model.mock ? "Málaga demo" : model.worldStatus)
-                            .font(.subheadline.bold())
-                        if let runway = model.runway {
-                            Text("AGP · Est. runway \(runway)").font(.caption)
-                        } else if let date = model.worldDate, !model.mock {
-                            Text("Snapshot \(date, style: .relative) ago").font(.caption)
-                        }
-                    }
-                    .padding(.horizontal, 16).padding(.vertical, 10).glassEffect(.regular)
-                    Spacer()
-                    Button { recenter += 1 } label: {
-                        Label(model.mock ? "Málaga" : model.location.status, systemImage: "scope")
-                            .font(.subheadline.bold()).padding(.horizontal, 14).frame(height: 46)
-                            .glassEffect(.regular)
-                    }
-                    .buttonStyle(.plain)
+                if let selection = model.selected {
+                    FlightPanel(model: model, selection: selection)
+                        .id(selection.id)
+                        .padding(.horizontal, 12).padding(.bottom, 8)
+                } else {
+                    statusBar
                 }
-                .padding(.horizontal).padding(.bottom, 26)
             }
             .environment(\.colorScheme, .dark)
             .sheet(isPresented: $showSettings) { RadarSettings() }
             .sheet(isPresented: $showList) { AircraftList(model: model) }
-            .sheet(item: $model.selected) { AircraftDetailSheet(selection: $0, model: model) }
+            .onChange(of: model.center) { model.following = false }
+            .onChange(of: recenter) { model.following = false }
             .onChange(of: phase) { _, next in
                 if next == .background { model.suspend() }
             }
@@ -109,6 +98,29 @@ struct RadarView: View {
                 await model.run(session: live.token, interval: query.interval)
             }
     }
+
+    private var statusBar: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.mock ? "Málaga demo" : model.message)
+                    .font(.subheadline.bold())
+                if let runway = model.runway {
+                    Text("AGP · Est. runway \(runway)").font(.caption)
+                } else if let date = model.updated ?? model.worldDate, !model.mock {
+                    Text("\(model.worldStatus) · \(date, style: .relative) ago").font(.caption).lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10).glassEffect(.regular)
+            Spacer()
+            Button { recenter += 1 } label: {
+                Label(model.mock ? "Málaga" : model.location.status, systemImage: "scope")
+                    .font(.subheadline.bold()).padding(.horizontal, 14).frame(height: 46)
+                    .glassEffect(.regular)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal).padding(.bottom, 26)
+    }
 }
 
 private struct AircraftList: View {
@@ -116,7 +128,6 @@ private struct AircraftList: View {
     var preferences = RadarPreferences()
     @State private var scope = 0
     @State private var search = ""
-    @State private var chosen: Aircraft?
     @Environment(\.dismiss) private var dismiss
 
     private var results: [Aircraft] {
@@ -151,7 +162,6 @@ private struct AircraftList: View {
             .navigationTitle("Aircraft")
             .searchable(text: $search, prompt: "Callsign, registration, type or hex")
             .toolbar { Button("Done") { dismiss() } }
-            .sheet(item: $chosen) { AircraftDetailSheet(selection: $0, model: model) }
         }
         .preferredColorScheme(.dark)
     }
@@ -159,7 +169,11 @@ private struct AircraftList: View {
     private var positioned: some View {
         let matches = results
         return List(matches) { plane in
-            Button { chosen = plane } label: {
+            Button {
+                model.selected = plane
+                model.following = true
+                dismiss()
+            } label: {
                 HStack {
                     Image(systemName: "airplane")
                         .foregroundStyle(preferences.highlight && plane.rare ? Color.pink : preferences.tint.color)

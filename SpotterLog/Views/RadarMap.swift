@@ -47,6 +47,9 @@ struct RadarMap: UIViewRepresentable {
     let satellite, labels: Bool
     let target: Point
     let recenter: Int
+    let selectedID: String?
+    let follow: Aircraft?
+    let trail: [Point]
 
     func makeCoordinator() -> Coordinator { Coordinator(model) }
 
@@ -68,6 +71,9 @@ struct RadarMap: UIViewRepresentable {
             map.setRegion(.init(center: .init(latitude: target.lat, longitude: target.lon),
                                 latitudinalMeters: 56000, longitudinalMeters: 56000), animated: false)
         }
+        delegate.selectedID = selectedID
+        delegate.updateTrail(map, points: trail)
+        delegate.focus(map, on: follow)
         let type: MKMapType = satellite ? .hybrid : .standard
         if map.mapType != type { map.mapType = type }
         delegate.tint = UIColor(tint.color)
@@ -103,6 +109,55 @@ struct RadarMap: UIViewRepresentable {
         let model: RadarViewModel
         var target: Point?
         var recenter = 0
+        var selectedID: String?
+        private var focusedID: String?
+        private var lastFocus: Point?
+        private var path: MKPolyline?
+        private var previousTrail = [Point]()
+
+        func focus(_ map: MKMapView, on plane: Aircraft?) {
+            guard let plane else { focusedID = nil; lastFocus = nil; return }
+            guard focusedID != plane.id || lastFocus != plane.position else { return }
+            let coordinate = CLLocationCoordinate2D(latitude: plane.lat, longitude: plane.lon)
+            let first = focusedID != plane.id
+            focusedID = plane.id
+            lastFocus = plane.position
+            if first && (!map.visibleMapRect.contains(MKMapPoint(coordinate)) || map.region.span.latitudeDelta > 2) {
+                map.setRegion(.init(center: coordinate, latitudinalMeters: 56000, longitudinalMeters: 56000),
+                              animated: false)
+            } else {
+                map.setCenter(coordinate, animated: !first)
+            }
+        }
+
+        func updateTrail(_ map: MKMapView, points: [Point]) {
+            guard points != previousTrail else { return }
+            previousTrail = points
+            if let path { map.removeOverlay(path); self.path = nil }
+            guard points.count > 1 else { return }
+            let coordinates = points.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+            let line = MKPolyline(coordinates: coordinates, count: coordinates.count)
+            path = line
+            map.addOverlay(line)
+        }
+
+        func mapView(_ map: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
+            guard let line = overlay as? MKPolyline else { return MKOverlayRenderer(overlay: overlay) }
+            let renderer = MKPolylineRenderer(polyline: line)
+            renderer.strokeColor = .systemCyan
+            renderer.lineWidth = 3
+            renderer.lineJoin = .round
+            return renderer
+        }
+
+        func mapView(_ map: MKMapView, regionWillChangeAnimated animated: Bool) {
+            let dragging = map.subviews.contains { view in
+                view.gestureRecognizers?.contains { $0 is UIPanGestureRecognizer &&
+                    ($0.state == .began || $0.state == .changed) } == true
+            }
+            if dragging { Task { @MainActor in self.model.following = false } }
+        }
+
         var highlight = false
         var compact = false
         var tint = UIColor.white
@@ -145,12 +200,17 @@ struct RadarMap: UIViewRepresentable {
 
         func style(_ view: MKAnnotationView, _ plane: Aircraft) {
             view.transform = .identity
-            view.image = compact ? dotImage : planeImage
-            view.layer.shadowOpacity = compact ? 0 : 0.9
+            let picked = plane.id == selectedID
+            let dot = compact && !picked
+            view.zPriority = picked ? .max : .defaultUnselected
+            view.image = dot ? dotImage : planeImage
+            view.layer.shadowColor = (picked ? UIColor.systemCyan : UIColor.black).cgColor
+            view.layer.shadowRadius = picked ? 8 : 2
+            view.layer.shadowOpacity = dot ? 0 : 1
             view.tintColor = highlight && plane.rare ? .systemPink : tint
-            let angle = compact ? 0 : CGFloat((plane.heading ?? 90) - 90) * .pi / 180
+            let angle = dot ? 0 : CGFloat((plane.heading ?? 90) - 90) * .pi / 180
             view.transform = CGAffineTransform(rotationAngle: angle)
-            (view as? PlaneView)?.setLabel(labels ? plane.callsign : nil, angle: angle)
+            (view as? PlaneView)?.setLabel((picked || labels) ? plane.callsign : nil, angle: angle)
             view.accessibilityLabel = "\(plane.callsign), \(plane.altitudeText), \(plane.speedText)"
         }
 
@@ -158,6 +218,7 @@ struct RadarMap: UIViewRepresentable {
             guard let pin = view.annotation as? PlanePin else { return }
             map.deselectAnnotation(pin, animated: false)
             model.selected = pin.plane
+            model.following = true
         }
     }
 }

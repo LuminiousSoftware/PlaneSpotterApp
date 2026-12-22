@@ -5,7 +5,14 @@ import Observation
 final class RadarViewModel {
     private let service = ADSBService()
     let location = LocationService()
-    var mock = false
+    var mock = false {
+        didSet {
+            if oldValue != mock {
+                selected = nil
+                suspend()
+            }
+        }
+    }
     private(set) var session = 0
     private var worldRetry = Date.distantPast
     private var recentLocal = [String: Date]()
@@ -14,6 +21,7 @@ final class RadarViewModel {
     // Invalidate in-flight responses even if iOS suspends before cancellation completes.
     func suspend() {
         session += 1
+        trail = FlightTrack()
         local = []
         world = nil
         updated = nil
@@ -24,8 +32,38 @@ final class RadarViewModel {
         combine()
     }
 
-    var selected: Aircraft?
-    var area = RadarArea(center: .malaga)
+    var selected: Aircraft? {
+        didSet {
+            if oldValue?.id != selected?.id {
+                trail = FlightTrack()
+                following = selected != nil
+                recordSelected()
+            }
+        }
+    }
+    var following = false
+    private(set) var trail = FlightTrack()
+    var current: Aircraft? {
+        guard let id = selected?.id else { return nil }
+        return aircraft.first { $0.id == id }
+    }
+
+    func fixTime(_ plane: Aircraft) -> Date? {
+        let stamp = localIDs.contains(plane.id) ? updated : worldDate
+        return stamp?.addingTimeInterval(-max(0, plane.seen_pos ?? 0))
+    }
+
+    private func recordSelected() {
+        guard let plane = current, let time = fixTime(plane) else { return }
+        trail.record(plane.position, at: time)
+    }
+
+    private(set) var searchArea = RadarArea(center: .malaga)
+    var area = RadarArea(center: .malaga) {
+        didSet {
+            if area.needsSearch(from: searchArea) { searchArea = area }
+        }
+    }
     private var local: [Aircraft] = []
     private var world: WorldTraffic?
     private var nextWorldRequest = Date.distantPast
@@ -37,6 +75,7 @@ final class RadarViewModel {
     var visible: [Aircraft] { aircraft.filter { area.contains($0) } }
 
     private func combine() {
+        defer { recordSelected() }
         // Prefer the higher-cadence local feeds and keep every other worldwide ID.
         localIDs = Set(local.map(\.id))
         aircraft = local
@@ -107,10 +146,10 @@ final class RadarViewModel {
         }
         while !Task.isCancelled && token == session {
             do {
-                let requestedArea = area
+                let requestedArea = searchArea
                 let (planes, source) = try await service.fetch(requestedArea)
                 try Task.checkCancellation()
-                guard token == session, requestedArea == area else { return }
+                guard token == session, requestedArea == searchArea else { return }
                 let now = Date.now
                 recentLocal = recentLocal.filter { now.timeIntervalSince($0.value) < 120 }
                 local = planes.filter { plane in
@@ -120,8 +159,8 @@ final class RadarViewModel {
                     return true
                 }
                 refreshing = false
-                combine()
                 updated = now
+                combine()
                 message = source
             } catch {
                 guard !Task.isCancelled, token == session else { return }

@@ -50,7 +50,7 @@ actor ADSBService {
         return planes.values.sorted { $0.id < $1.id }
     }
 
-    private func request(_ host: String, path: String) async -> [Aircraft]? {
+    private func request(_ host: String, path: String) async -> (Data, Date)? {
         if let next = retryAfter[host], next > .now { return nil }
         guard !Task.isCancelled, let url = URL(string: "https://\(host)\(path)") else { return nil }
         do {
@@ -58,7 +58,7 @@ actor ADSBService {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { return nil }
             switch http.statusCode {
-            case 200: return try Self.decode(data, received: .now)
+            case 200: return (data, .now)
             case 401, 403: retryAfter[host] = Date.now.addingTimeInterval(900)
             case 429:
                 let delay = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 60
@@ -74,8 +74,22 @@ actor ADSBService {
         let lon = String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), area.center.lon)
         async let fi = request("opendata.adsb.fi", path: "/api/v2/lat/\(lat)/lon/\(lon)/dist/\(area.radius)")
         async let lol = request("api.adsb.lol", path: "/v2/point/\(lat)/\(lon)/\(area.radius)")
-        let (first, second) = await (fi, lol)
+        let (a, b) = await (fi, lol)
         try Task.checkCancellation()
+        // Compare both feeds at one instant, even if a provider was slow to respond.
+        let now = Date.now
+        func reports(_ input: (Data, Date)?) -> [Aircraft]? {
+            guard let (data, received) = input, let rows = try? Self.decode(data, received: received) else { return nil }
+            let wait = max(0, now.timeIntervalSince(received))
+            return rows.compactMap { row in
+                var plane = row
+                let age = (row.seen_pos ?? 0) + wait
+                guard age <= 30 else { return nil }
+                plane.seen_pos = age
+                return plane
+            }
+        }
+        let first = reports(a), second = reports(b)
         guard first != nil || second != nil else { throw Failure.unavailable }
         let source = first == nil ? "ADSB.lol" : second == nil ? "adsb.fi" : "adsb.fi + ADSB.lol"
         return (Self.merge([first, second].compactMap { $0 }), source)
