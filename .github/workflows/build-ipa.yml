@@ -1,0 +1,48 @@
+name: Build unsigned SpotterLog
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Select Xcode 26
+        run: |
+          xcodebuild -version
+          developer="$(python3 - <<'PY'
+          import glob, re
+          paths = glob.glob('/Applications/Xcode_26*.app/Contents/Developer')
+          print(max(paths, key=lambda p: tuple(map(int, re.findall(r'\d+', p)))))
+          PY
+          )"
+          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$developer" xcodebuild -version | grep '^Xcode 26'
+      - uses: actions/checkout@v4
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build for iPhone
+        run: |
+          xcodebuild -project SpotterLog.xcodeproj -scheme SpotterLog -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath build clean build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/SpotterLog.app Payload/
+          test -x Payload/SpotterLog.app/SpotterLog
+          zip -qry SpotterLog-unsigned.ipa Payload
+          test -s SpotterLog-unsigned.ipa
+          unzip -tq SpotterLog-unsigned.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SpotterLog-unsigned
+          path: SpotterLog-unsigned.ipa
+          if-no-files-found: error
