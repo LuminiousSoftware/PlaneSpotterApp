@@ -1,3 +1,4 @@
+import { Friends } from "./Friends";
 import { RewardPack } from "./Rewards";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -19,6 +20,7 @@ import {
   Hourglass,
   ImagePlus,
   UserRound,
+  Users,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
@@ -45,6 +47,7 @@ const tabs = [
   ["Ranks", Trophy],
   ["Studio", Layers],
   ["Review", ScanLine],
+  ["Friends", Users],
 ] as const;
 const errorMsg = (e: unknown) =>
   e instanceof Error ? e.message : "Something went wrong. Please retry.";
@@ -367,6 +370,7 @@ function App() {
               >
                 <Icon />
                 {title}
+                {i === 5 && s.requests?.length > 0 && <b>{s.requests.length}</b>}
                 {i === 4 && s.queue.length > 0 && <b>{s.queue.length}</b>}
               </button>
             ),
@@ -425,6 +429,8 @@ function App() {
           <Challenges s={s} reload={reload} />
         ) : page === 3 ? (
           <Studio key={selected} s={s} initial={selected} />
+        ) : page === 5 ? (
+          <Friends s={s} reload={reload} />
         ) : (
           <Review
             s={s}

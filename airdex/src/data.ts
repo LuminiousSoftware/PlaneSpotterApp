@@ -65,6 +65,8 @@ export type State = {
   queue: Catch[];
   reviewer: boolean;
   requests: string[];
+  badges?: string[];
+  contacts?: {handle:string; status:"incoming"|"friends"|"sent"}[];
   clubs: { name: string; id: string; invite_code: string }[];
   weeks: {
     id: string;

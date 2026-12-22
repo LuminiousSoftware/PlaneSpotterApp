@@ -1,3 +1,4 @@
+import { Badges } from "./Friends";
 import {saveFile, exportID, native} from "./platform";
 import { useEffect, useState } from "react";
 import { Award, Download, RotateCcw, ShieldCheck, Users } from "lucide-react";
@@ -38,7 +39,7 @@ export function Challenges({ s, reload }: { s: State; reload: () => void }) {
     M("");
     try {
       await action(op, d);
-      M(op === "friend" ? "Friend request updated." : "Club saved.");
+      M("Club saved.");
       reload();
     } catch (e) {
       M((e as Error).message);
@@ -55,6 +56,7 @@ export function Challenges({ s, reload }: { s: State; reload: () => void }) {
             <span className="kicker">
               <Award />@{s.profile.handle}
             </span>
+            <Badges s={s} />
             <h2>
               {s.profile.rank_tier} · {s.profile.xp} XP
             </h2>
@@ -133,20 +135,10 @@ export function Challenges({ s, reload }: { s: State; reload: () => void }) {
           {!s.id.startsWith("sample") && (
             <section className="box">
               <h2>
-                <Users /> Your circle
+                <Users /> Clubs
               </h2>
-              {s.requests.map((handle) => (
-                <button
-                  key={handle}
-                  disabled={busy}
-                  onClick={() => send("friend", { handle })}
-                >
-                  Accept @{handle}
-                </button>
-              ))}
               {(
                 [
-                  ["friend", "handle", "Friend handle", "Invite"],
                   ["create", "name", "Club name", "Create"],
                   ["join", "code", "Invite code", "Join"],
                 ] as const

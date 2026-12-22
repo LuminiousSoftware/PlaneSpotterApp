@@ -36,6 +36,28 @@ try {
   await pool.query("delete from user_rewards where user_id=$1", [owner]);
   assert.equal((await as(owner, "select * from reward_cards")).length, 0);
   console.log("PASS private rewards, self-grant prevention and revocation");
+  const first = {handle:"p"+owner.slice(0,8)};
+  const second = {handle:"p"+r1.slice(0,8)};
+  const contacts = async u => (await action(u,"home")).contacts;
+  await assert.rejects(action(owner,"friend_send",first), /own handle/);
+  await assert.rejects(action(owner,"friend_send",{handle:"nobody"}), /No spotter/);
+  await action(owner,"friend_send",{handle:" @"+second.handle.toUpperCase()+" "});
+  await action(owner,"friend_send",second);
+  assert.deepEqual(await contacts(owner), [{...second,status:"sent"}]);
+  assert.deepEqual(await contacts(r1), [{...first,status:"incoming"}]);
+  assert.deepEqual(await contacts(r2), []);
+  await assert.rejects(action(owner,"friend_accept",second),/changed/);
+  await action(r1,"friend_decline",first);
+  await action(owner,"friend_send",second);
+  await action(owner,"friend_cancel",second);
+  assert.deepEqual(await contacts(r1), []);
+  await action(owner,"friend_send",second);
+  await action(r1,"friend_accept",first);
+  assert.deepEqual(await contacts(r1), [{...first,status:"friends"}]);
+  assert.deepEqual(await contacts(owner), [{...second,status:"friends"}]);
+  await action(r1,"friend_remove",first);
+  assert.deepEqual(await contacts(owner), []);
+  console.log("PASS two-way friend lifecycle and third-party isolation");
   const payload = {
     id,
     airport: "LEMG",

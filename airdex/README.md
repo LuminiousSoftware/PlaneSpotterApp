@@ -69,3 +69,9 @@ The production build embeds the scripts, styles, fonts and sample images in a si
 From iOS 1.0.3 onward, publish a badge in reward_packs and optionally add recognition cards in reward_cards. Assign a pack to a profile by inserting its user_id and pack_id in user_rewards through an administrator connection. Remove that assignment to revoke it. The legacy founding_pack flag remains for old builds. The sample binder uses offline fixtures.
 
 Signed-in clients read their own rewards on refresh, when returning to the app and each minute while visible. Existing catalog and challenge formats also come from Supabase. Keep executable code, new features and bug fixes in versioned releases. Run node tests/rewards.mjs after building to exercise grants and revocations with WebKit and mock responses.
+
+## Friends and badges
+
+The Ranks page displays assigned reward titles from the authenticated home response plus milestones based on verified catches. Friends accepts exact handles with or without @. Incoming and sent requests are separate, and accepting requires a pending incoming request. The friends list includes users with zero XP.
+
+Run `node tests/social.mjs` with Playwright WebKit and the same disposable TEST_DATABASE_URL used for test:db. It uses two isolated browser sessions, simulated Auth and HTTP transport, and real migrated PostgreSQL functions under the authenticated role.
