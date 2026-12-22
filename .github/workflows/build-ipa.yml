@@ -26,10 +26,21 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check radar and persistence
         run: Tests/check.sh
-      - name: Generate project
+      - name: Install XcodeGen
         run: |
-          brew install xcodegen
-          xcodegen generate
+          if [[ "$(uname -m)" == arm64 ]]; then
+            brew install xcodegen
+          else
+            # Homebrew no longer publishes Intel bottles. Use the verified universal release.
+            cd "$RUNNER_TEMP"
+            curl --fail --location --retry 3 -o xcodegen.zip \
+              https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+            echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c -
+            unzip -q xcodegen.zip
+            echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+          fi
+      - name: Generate project
+        run: xcodegen generate
       - name: Build for iPhone
         run: |
           xcodebuild -project SpotterLog.xcodeproj -scheme SpotterLog -configuration Release \
