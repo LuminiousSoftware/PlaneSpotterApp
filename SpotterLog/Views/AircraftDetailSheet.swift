@@ -9,6 +9,7 @@ struct AircraftDetailSheet: View {
         // The sheet item is a snapshot. Read the latest report on each radar update.
         let report = model.aircraft.first { $0.id == selection.id }
         let plane = report ?? selection
+        let local = model.localIDs.contains(plane.id)
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
@@ -60,9 +61,9 @@ struct AircraftDetailSheet: View {
                         LabeledContent("Squawk", value: report?.squawk ?? "—")
                         Divider()
                         HStack {
-                            Text(model.message)
+                            Text(local ? model.message : model.worldStatus)
                             Spacer()
-                            if report != nil, let updated = model.updated {
+                            if report != nil, let updated = local ? model.updated : model.worldDate {
                                 Text("\(updated, style: .relative) ago")
                             }
                         }

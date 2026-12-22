@@ -102,8 +102,54 @@ struct RadarArea: Equatable, Sendable {
     let center: Point
     let radius: Int
 
-    init(center: Point, cornerDistance: Double = 25) {
+    let north, south, longitudeSpan: Double
+
+    func contains(_ plane: Aircraft) -> Bool {
+        let delta = abs(center.lon - plane.lon)
+        return plane.lat >= south && plane.lat <= north && min(delta, 360 - delta) <= longitudeSpan / 2
+    }
+
+    init(center: Point, cornerDistance: Double = 25, north: Double = 90,
+         south: Double = -90, longitudeSpan: Double = 360) {
+        self.north = north
+        self.south = south
+        self.longitudeSpan = longitudeSpan
         self.center = center
         radius = min(250, max(25, Int(ceil(cornerDistance * 1.15))))
+    }
+}
+
+// A missing or malformed optional field must not erase a valid position.
+extension Aircraft {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func number(_ key: CodingKeys) -> Double? {
+            if let value = try? c.decode(Double.self, forKey: key) { return value }
+            guard let text = try? c.decode(String.self, forKey: key),
+                  let value = Double(text), value.isFinite else { return nil }
+            return value
+        }
+        func text(_ key: CodingKeys) -> String? {
+            try? c.decode(String.self, forKey: key)
+        }
+        hex = try c.decode(String.self, forKey: .hex).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let latitude = number(.lat), let longitude = number(.lon) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "No position"))
+        }
+        lat = latitude
+        lon = longitude
+        flight = text(.flight)
+        r = text(.r)
+        t = text(.t)
+        desc = text(.desc)
+        squawk = text(.squawk) ?? (try? c.decode(Int.self, forKey: .squawk)).map { String(format: "%04d", $0) }
+        seen_pos = number(.seen_pos)
+        alt_baro = text(.alt_baro) == "ground" ? .ground : number(.alt_baro).map(Altitude.feet)
+        alt_geom = number(.alt_geom)
+        gs = number(.gs)
+        track = number(.track)
+        true_heading = number(.true_heading)
+        baro_rate = number(.baro_rate)
+        geom_rate = number(.geom_rate)
     }
 }

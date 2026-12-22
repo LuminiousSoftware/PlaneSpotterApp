@@ -38,21 +38,25 @@ struct RadarMap: UIViewRepresentable {
                                 latitudinalMeters: 56000, longitudinalMeters: 56000), animated: false)
         }
         delegate.highlight = highlight
+        delegate.compact = planes.count > 350
         let ids = Set(planes.map(\.id))
-        for id in delegate.pins.keys.filter({ !ids.contains($0) }) {
-            if let pin = delegate.pins.removeValue(forKey: id) { map.removeAnnotation(pin) }
-        }
+        let removed = delegate.pins.keys.filter { !ids.contains($0) }
+        if !removed.isEmpty { map.removeAnnotations(removed.compactMap { delegate.pins.removeValue(forKey: $0) }) }
+        var additions = [PlanePin]()
         for plane in planes {
             if let pin = delegate.pins[plane.id] {
                 pin.plane = plane
-                pin.coordinate = .init(latitude: plane.lat, longitude: plane.lon)
+                if pin.coordinate.latitude != plane.lat || pin.coordinate.longitude != plane.lon {
+                    pin.coordinate = .init(latitude: plane.lat, longitude: plane.lon)
+                }
                 if let view = map.view(for: pin) { delegate.style(view, plane) }
             } else {
                 let pin = PlanePin(plane)
                 delegate.pins[plane.id] = pin
-                map.addAnnotation(pin)
+                additions.append(pin)
             }
         }
+        if !additions.isEmpty { map.addAnnotations(additions) }
     }
 
     @MainActor final class Coordinator: NSObject, MKMapViewDelegate {
@@ -60,6 +64,11 @@ struct RadarMap: UIViewRepresentable {
         var target: Point?
         var recenter = 0
         var highlight = false
+        var compact = false
+        private let planeImage = UIImage(systemName: "airplane", withConfiguration:
+            UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))?.withRenderingMode(.alwaysTemplate)
+        private let dotImage = UIImage(systemName: "circle.fill", withConfiguration:
+            UIImage.SymbolConfiguration(pointSize: 6))?.withRenderingMode(.alwaysTemplate)
         fileprivate var pins = [String: PlanePin]()
         init(_ model: RadarViewModel) { self.model = model }
 
@@ -71,7 +80,10 @@ struct RadarMap: UIViewRepresentable {
                 return center.distanceNM(to: Point(lat: point.latitude, lon: point.longitude))
             }.max() ?? 25
             guard distance.isFinite else { return }
-            let area = RadarArea(center: center, cornerDistance: distance)
+            let area = RadarArea(center: center, cornerDistance: distance,
+                north: map.convert(CGPoint.zero, toCoordinateFrom: map).latitude,
+                south: map.convert(CGPoint(x: 0, y: map.bounds.height), toCoordinateFrom: map).latitude,
+                longitudeSpan: map.region.span.longitudeDelta)
             Task { @MainActor in self.model.area = area }
         }
 
@@ -81,9 +93,6 @@ struct RadarMap: UIViewRepresentable {
                 ?? MKAnnotationView(annotation: pin, reuseIdentifier: "plane")
             view.annotation = pin
             view.displayPriority = .required
-            view.image = UIImage(systemName: "airplane", withConfiguration:
-                UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))?.withRenderingMode(.alwaysTemplate)
-            view.layer.shadowOpacity = 0.9
             view.layer.shadowRadius = 2
             view.layer.shadowOffset = .zero
             view.isAccessibilityElement = true
@@ -93,6 +102,8 @@ struct RadarMap: UIViewRepresentable {
         }
 
         func style(_ view: MKAnnotationView, _ plane: Aircraft) {
+            view.image = compact ? dotImage : planeImage
+            view.layer.shadowOpacity = compact ? 0 : 0.9
             view.tintColor = highlight && plane.rare ? .systemPink : .systemYellow
             view.transform = CGAffineTransform(rotationAngle: CGFloat((plane.heading ?? 90) - 90) * .pi / 180)
             view.accessibilityLabel = "\(plane.callsign), \(plane.altitudeText), \(plane.speedText)"

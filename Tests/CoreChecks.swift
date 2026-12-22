@@ -41,6 +41,20 @@ struct CoreChecks {
         precondition(RadarArea(center: .malaga, cornerDistance: 150).radius > 150)
         precondition(RadarArea(center: .malaga, cornerDistance: 800).radius == 250)
 
+        let world = try WorldTraffic.decode(Data("""
+        {"time":100,"states":[["abc123",null,"",99,100,179.5,12,304.8,false,51.444,90,0,null,320,"1200"],
+        ["b","TEST ","",null,100,null,null],["c",null,"",100,100,0,0,null,true],[]]}
+        """.utf8))
+        precondition(world.planes.count == 2 && world.unlocated.first?.callsign == "TEST")
+        precondition(world.planes[0].speedText == "100 kt" && world.planes[0].seen_pos == 1)
+        precondition(world.planes[1].altitudeText == "On ground")
+        let edge = RadarArea(center: Point(lat: 12, lon: -179), north: 13, south: 10, longitudeSpan: 4)
+        precondition(edge.contains(world.planes[0]) && !edge.contains(world.planes[1]))
+        let partial = try ADSBService.decode(Data("""
+        {"ac":[{"hex":"~abc","lat":"12.5","lon":-5,"gs":"N/A","squawk":12,"alt_baro":"unknown"}]}
+        """.utf8))
+        precondition(partial.count == 1 && partial[0].squawk == "0012" && partial[0].gs == nil)
+
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let feed = FeedViewModel(storage: LocalStorageService(folder: dir))
