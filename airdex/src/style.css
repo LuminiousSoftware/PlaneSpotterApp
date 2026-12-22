@@ -888,3 +888,20 @@ b {
     padding: 10px;
   }
 }
+
+.founding {
+  padding: 16px 18px;
+  margin: 16px 0;
+  background: linear-gradient(115deg,#29251e,#112337);
+  border: 1px solid #695332;
+  border-radius: 18px;
+}
+.founding .kicker { color: var(--gold); display:flex; gap:8px; align-items:center }
+.founding summary { padding-top:10px; cursor:pointer; font-weight:650 }
+.founding details[open] summary { color:var(--mint) }
+.founding p { color:#c8d6e3; font-size:14px; line-height:1.55 }
+.guides { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:12px }
+.guides article { background:#0a1929; border:1px solid currentColor; border-radius:12px; padding:16px }
+.guides article .kicker { color:inherit }
+.guides article svg { width:100%; max-height:105px; display:block; margin:4px auto }
+.guides article p { margin:6px 0 0 }

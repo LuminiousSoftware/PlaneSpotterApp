@@ -26,6 +26,11 @@ try {
   await page.getByText("Welcome back").waitFor();
   await page.reload();
   await page.getByText("Explore sample binder").click();
+  await page.locator(".founding summary").click();
+  assert.equal(await page.locator(".guides article").count(), 3);
+  await page.getByText("Boeing 787-9", {exact:true}).first().waitFor();
+  await page.locator(".founding").screenshot({path:"/tmp/airpack.png"});
+  await page.locator(".founding summary").click();
   await page.getByRole("button", {name: "Studio"}).first().click();
   await page.getByAltText("Card front").waitFor();
   await page.getByText("Save front PNG").click();

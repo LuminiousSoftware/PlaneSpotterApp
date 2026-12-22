@@ -1,3 +1,4 @@
+import { FoundingPack } from "./FoundingPack";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -490,6 +491,7 @@ function Binder({
           Log a catch
         </button>
       </section>
+      {s.profile.founding_pack && <FoundingPack />}
       <div className="tabs">
         {["Collection", "In review", "All catches"].map((title) => (
           <button

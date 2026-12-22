@@ -43,6 +43,7 @@ export type Catch = {
   rejection_reason?: string;
 };
 export type Player = {
+  founding_pack?: boolean;
   handle: string;
   rank_tier: string;
   xp: number;
@@ -234,7 +235,7 @@ export function sample(): State {
   ];
   return {
     id: "sample",
-    profile: { handle: "skywatch", xp: 200, n: 2, rank_tier: "Cadet" },
+    profile: { founding_pack: true, handle: "skywatch", xp: 200, n: 2, rank_tier: "Cadet" },
     reviewer: true,
     airports,
     types,
