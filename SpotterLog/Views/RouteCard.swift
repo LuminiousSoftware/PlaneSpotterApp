@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RouteCard: View {
+    var preferences = RadarPreferences()
     let plane: Aircraft
     let current: Bool
     let demo: Bool
@@ -23,7 +24,7 @@ struct RouteCard: View {
                 }
                 HStack(alignment: .top, spacing: 6) {
                     airport(route.origin, departure: true)
-                    Image(systemName: "airplane").font(.title2).foregroundStyle(.yellow)
+                    Image(systemName: "airplane").font(.title2).foregroundStyle(preferences.tint.color)
                         .padding(.top, 23).accessibilityHidden(true)
                     airport(route.destination, departure: false)
                 }

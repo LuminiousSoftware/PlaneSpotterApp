@@ -10,10 +10,41 @@ private final class PlanePin: MKPointAnnotation {
     }
 }
 
+private final class PlaneView: MKAnnotationView {
+    lazy var callsign: UILabel = {
+        let label = UILabel()
+        label.font = .monospacedSystemFont(ofSize: 11, weight: .semibold)
+        label.backgroundColor = UIColor.black.withAlphaComponent(0.78)
+        label.textColor = .white
+        label.textAlignment = .center
+        label.layer.cornerRadius = 4
+        label.clipsToBounds = true
+        addSubview(label)
+        return label
+    }()
+
+    func setLabel(_ text: String?, angle: CGFloat) {
+        guard let text else {
+            if showingLabel { callsign.isHidden = true; showingLabel = false }
+            return
+        }
+        showingLabel = true
+        callsign.isHidden = false
+        callsign.text = text
+        callsign.bounds.size = CGSize(width: callsign.intrinsicContentSize.width + 10, height: 18)
+        callsign.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        callsign.transform = CGAffineTransform(rotationAngle: -angle).translatedBy(x: 0, y: bounds.height / 2 + 11)
+    }
+    private var showingLabel = false
+}
+
 struct RadarMap: UIViewRepresentable {
     let model: RadarViewModel
     let planes: [Aircraft]
     let highlight: Bool
+    let tint: PlaneTint
+    let size: Int
+    let satellite, labels: Bool
     let target: Point
     let recenter: Int
 
@@ -36,6 +67,15 @@ struct RadarMap: UIViewRepresentable {
             delegate.target = target
             map.setRegion(.init(center: .init(latitude: target.lat, longitude: target.lon),
                                 latitudinalMeters: 56000, longitudinalMeters: 56000), animated: false)
+        }
+        let type: MKMapType = satellite ? .hybrid : .standard
+        if map.mapType != type { map.mapType = type }
+        delegate.tint = UIColor(tint.color)
+        delegate.labels = labels && planes.count <= 60
+        if delegate.size != size {
+            delegate.size = size
+            delegate.planeImage = UIImage(systemName: "airplane", withConfiguration:
+                UIImage.SymbolConfiguration(pointSize: CGFloat(size), weight: .bold))?.withRenderingMode(.alwaysTemplate)
         }
         delegate.highlight = highlight
         delegate.compact = planes.count > 350
@@ -65,8 +105,10 @@ struct RadarMap: UIViewRepresentable {
         var recenter = 0
         var highlight = false
         var compact = false
-        private let planeImage = UIImage(systemName: "airplane", withConfiguration:
-            UIImage.SymbolConfiguration(pointSize: 21, weight: .bold))?.withRenderingMode(.alwaysTemplate)
+        var tint = UIColor.white
+        var labels = false
+        var size = 0
+        var planeImage: UIImage?
         private let dotImage = UIImage(systemName: "circle.fill", withConfiguration:
             UIImage.SymbolConfiguration(pointSize: 6))?.withRenderingMode(.alwaysTemplate)
         fileprivate var pins = [String: PlanePin]()
@@ -90,7 +132,7 @@ struct RadarMap: UIViewRepresentable {
         func mapView(_ map: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {
             guard let pin = annotation as? PlanePin else { return nil }
             let view = map.dequeueReusableAnnotationView(withIdentifier: "plane")
-                ?? MKAnnotationView(annotation: pin, reuseIdentifier: "plane")
+                ?? PlaneView(annotation: pin, reuseIdentifier: "plane")
             view.annotation = pin
             view.displayPriority = .required
             view.layer.shadowRadius = 2
@@ -102,10 +144,13 @@ struct RadarMap: UIViewRepresentable {
         }
 
         func style(_ view: MKAnnotationView, _ plane: Aircraft) {
+            view.transform = .identity
             view.image = compact ? dotImage : planeImage
             view.layer.shadowOpacity = compact ? 0 : 0.9
-            view.tintColor = highlight && plane.rare ? .systemPink : .systemYellow
-            view.transform = CGAffineTransform(rotationAngle: CGFloat((plane.heading ?? 90) - 90) * .pi / 180)
+            view.tintColor = highlight && plane.rare ? .systemPink : tint
+            let angle = compact ? 0 : CGFloat((plane.heading ?? 90) - 90) * .pi / 180
+            view.transform = CGAffineTransform(rotationAngle: angle)
+            (view as? PlaneView)?.setLabel(labels ? plane.callsign : nil, angle: angle)
             view.accessibilityLabel = "\(plane.callsign), \(plane.altitudeText), \(plane.speedText)"
         }
 

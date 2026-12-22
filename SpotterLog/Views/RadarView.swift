@@ -3,26 +3,41 @@ import SwiftUI
 struct RadarView: View {
     @State private var model = RadarViewModel()
     @State private var recenter = 0
+    var preferences = RadarPreferences()
+    @State private var showSettings = false
     @State private var showList = false
     @Environment(\.scenePhase) private var phase
 
     private struct Query: Equatable {
         let area: RadarArea
+        let live: LiveSession
+        let interval: Int
+    }
+
+    private struct LiveSession: Equatable {
         let mock, active: Bool
+        let token: Int
     }
 
     var body: some View {
         @Bindable var model = model
-        let query = Query(area: model.area, mock: model.mock, active: phase == .active)
+        let live = LiveSession(mock: model.mock, active: phase == .active, token: model.session)
+        let query = Query(area: model.area, live: live, interval: preferences.interval)
         let visible = model.visible
-        RadarMap(model: model, planes: visible, highlight: model.highlight,
+        RadarMap(model: model, planes: visible, highlight: preferences.highlight,
+                 tint: preferences.tint, size: preferences.size, satellite: preferences.satellite,
+                 labels: preferences.labels,
                  target: model.center, recenter: recenter)
             .ignoresSafeArea()
             .overlay(alignment: .top) {
                 HStack(spacing: 10) {
                     Button { showList = true } label: {
                         HStack(spacing: 10) {
-                            Image(systemName: "airplane").foregroundStyle(.yellow)
+                            if model.refreshing {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "airplane").foregroundStyle(preferences.tint.color)
+                            }
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("\(visible.count) in view").font(.headline.monospacedDigit())
                                 Text(model.message).font(.caption).foregroundStyle(.secondary)
@@ -40,7 +55,10 @@ struct RadarView: View {
                             model.location.reset()
                             recenter += 1
                         }
-                        Toggle("Highlight rare aircraft in pink", isOn: $model.highlight)
+                        Divider()
+                        Button("Customize radar", systemImage: "paintpalette") { showSettings = true }
+                        Button("Refresh now", systemImage: "arrow.clockwise") { model.suspend() }
+                            .disabled(model.mock || model.refreshing)
                         Toggle("Demo aircraft", isOn: $model.mock)
                     } label: {
                         Image(systemName: "slider.horizontal.3").frame(width: 50, height: 50)
@@ -75,21 +93,27 @@ struct RadarView: View {
                 .padding(.horizontal).padding(.bottom, 26)
             }
             .environment(\.colorScheme, .dark)
+            .sheet(isPresented: $showSettings) { RadarSettings() }
             .sheet(isPresented: $showList) { AircraftList(model: model) }
             .sheet(item: $model.selected) { AircraftDetailSheet(selection: $0, model: model) }
-            .task(id: query.active && !query.mock) {
-                guard query.active && !query.mock else { return }
-                await model.runWorld()
+            .onChange(of: phase) { _, next in
+                if next == .background { model.suspend() }
+            }
+            .onDisappear { model.suspend() }
+            .task(id: live) {
+                guard live.active && !live.mock else { return }
+                await model.runWorld(session: live.token)
             }
             .task(id: query) {
-                guard query.active, !Task.isCancelled else { return }
-                await model.run()
+                guard live.active, !Task.isCancelled else { return }
+                await model.run(session: live.token, interval: query.interval)
             }
     }
 }
 
 private struct AircraftList: View {
     let model: RadarViewModel
+    var preferences = RadarPreferences()
     @State private var scope = 0
     @State private var search = ""
     @State private var chosen: Aircraft?
@@ -138,7 +162,7 @@ private struct AircraftList: View {
             Button { chosen = plane } label: {
                 HStack {
                     Image(systemName: "airplane")
-                        .foregroundStyle(model.highlight && plane.rare ? Color.pink : .yellow)
+                        .foregroundStyle(preferences.highlight && plane.rare ? Color.pink : preferences.tint.color)
                     VStack(alignment: .leading) {
                         Text(plane.callsign).font(.headline)
                         Text([plane.t, plane.r].compactMap { $0 }.joined(separator: " · "))

@@ -13,13 +13,26 @@ actor ADSBService {
     }
     private struct Response: Decodable {
         let ac, aircraft: [Row]?
+        let now: Double?
     }
 
-    static func decode(_ data: Data) throws -> [Aircraft] {
+    static func decode(_ data: Data, received: Date? = nil) throws -> [Aircraft] {
         let response = try JSONDecoder().decode(Response.self, from: data)
         guard let rows = response.ac ?? response.aircraft else { throw Failure.unavailable }
+        // ADSB.lol reports milliseconds and adsb.fi reports seconds.
+        let epoch = response.now.map { $0 > 1e11 ? $0 / 1000 : $0 }
+        let delay = max(0, (received?.timeIntervalSince1970 ?? 0) - (epoch ?? .infinity))
+        guard delay <= 30 else { throw Failure.unavailable }
         var seen = Set<String>()
-        return rows.compactMap(\.plane).filter {
+        return rows.compactMap(\.plane).compactMap { plane in
+            var adjusted = plane
+            if received != nil {
+                let age = delay + max(0, plane.seen_pos ?? 0)
+                guard age <= 30 else { return nil }
+                adjusted.seen_pos = age
+            }
+            return adjusted
+        }.filter {
             abs($0.lat) <= 90 && abs($0.lon) <= 180 && !$0.hex.isEmpty && seen.insert($0.id).inserted
         }
     }
@@ -45,7 +58,7 @@ actor ADSBService {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { return nil }
             switch http.statusCode {
-            case 200: return try Self.decode(data)
+            case 200: return try Self.decode(data, received: .now)
             case 401, 403: retryAfter[host] = Date.now.addingTimeInterval(900)
             case 429:
                 let delay = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 60

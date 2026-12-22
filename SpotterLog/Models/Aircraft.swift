@@ -18,7 +18,7 @@ struct Aircraft: Identifiable, Codable, Sendable {
     let hex: String
     let lat, lon: Double
     let flight, r, t, squawk: String?
-    let seen_pos: Double?
+    var seen_pos: Double?
     let desc: String?
     let alt_baro: Altitude?
     let alt_geom, gs, track, true_heading, baro_rate, geom_rate: Double?

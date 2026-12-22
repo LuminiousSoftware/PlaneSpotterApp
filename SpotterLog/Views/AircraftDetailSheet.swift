@@ -55,8 +55,12 @@ struct AircraftDetailSheet: View {
                         .padding()
                         .background(.white.opacity(0.08), in: .rect(cornerRadius: 18))
                     } else {
-                        Label("Signal lost · No current readings", systemImage: "antenna.radiowaves.left.and.right.slash")
-                            .foregroundStyle(.yellow)
+                        if model.refreshing {
+                            ProgressView("Refreshing flight data…")
+                        } else {
+                            Label("Signal lost · No current readings", systemImage: "antenna.radiowaves.left.and.right.slash")
+                                .foregroundStyle(.yellow)
+                        }
                     }
                     VStack(spacing: 10) {
                         Label("Aircraft details", systemImage: "airplane")

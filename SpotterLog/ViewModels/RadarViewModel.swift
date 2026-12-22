@@ -6,7 +6,24 @@ final class RadarViewModel {
     private let service = ADSBService()
     let location = LocationService()
     var mock = false
-    var highlight = false
+    private(set) var session = 0
+    private var worldRetry = Date.distantPast
+    private var recentLocal = [String: Date]()
+    private(set) var refreshing = true
+
+    // Invalidate in-flight responses even if iOS suspends before cancellation completes.
+    func suspend() {
+        session += 1
+        local = []
+        world = nil
+        updated = nil
+        nextWorldRequest = worldRetry
+        refreshing = true
+        message = "Refreshing radar…"
+        worldStatus = worldRetry > .now ? "OpenSky · Rate limited" : "Loading worldwide…"
+        combine()
+    }
+
     var selected: Aircraft?
     var area = RadarArea(center: .malaga)
     private var local: [Aircraft] = []
@@ -25,13 +42,18 @@ final class RadarViewModel {
         aircraft = local
         unlocated = []
         guard !mock, let world else { return }
-        aircraft.append(contentsOf: world.planes.filter { !localIDs.contains($0.id) })
+        let now = Date.now
+        aircraft.append(contentsOf: world.planes.filter { plane in
+            guard !localIDs.contains(plane.id) else { return false }
+            let fix = world.timestamp.addingTimeInterval(-max(0, plane.seen_pos ?? 0))
+            return now.timeIntervalSince(fix) <= 120 && fix > (recentLocal[plane.id] ?? .distantPast)
+        })
         let positioned = Set(aircraft.map(\.id))
         unlocated = world.unlocated.filter { !positioned.contains($0.id) }
     }
 
-    func runWorld() async {
-        while !Task.isCancelled && !mock {
+    func runWorld(session token: Int) async {
+        while !Task.isCancelled && !mock && token == session {
             if let world, Date.now.timeIntervalSince(world.timestamp) > 120 {
                 self.world = nil
                 worldStatus = "Worldwide unavailable"
@@ -42,6 +64,7 @@ final class RadarViewModel {
                 do {
                     let result = try await WorldTraffic.fetch()
                     try Task.checkCancellation()
+                    guard token == session else { return }
                     guard abs(result.timestamp.timeIntervalSinceNow) <= 120 else {
                         throw ADSBService.Failure.unavailable
                     }
@@ -49,9 +72,10 @@ final class RadarViewModel {
                     worldStatus = "OpenSky"
                     combine()
                 } catch {
-                    if Task.isCancelled { nextWorldRequest = .now; return }
+                    guard !Task.isCancelled, token == session else { return }
                     if let limit = error as? WorldTraffic.Throttled {
-                        nextWorldRequest = Date.now.addingTimeInterval(limit.seconds)
+                        worldRetry = Date.now.addingTimeInterval(limit.seconds)
+                        nextWorldRequest = worldRetry
                     }
                     worldStatus = world == nil ? "Worldwide unavailable" : "OpenSky · Last known"
                 }
@@ -66,27 +90,42 @@ final class RadarViewModel {
         area.center.distanceNM(to: .malaga) <= Double(area.radius) ? Aircraft.runway(aircraft) : nil
     }
 
-    func run() async {
+    func run(session token: Int, interval: Int) async {
+        guard token == session, !Task.isCancelled else { return }
         if mock {
             local = ADSBService.mock
             combine()
             updated = nil
+            refreshing = false
             message = "Demo · Málaga"
             return
         }
         if updated == nil { local = []; combine() }
         message = "Updating…"
-        do { try await Task.sleep(for: .seconds(1)) } catch { return }
-        while !Task.isCancelled {
+        if updated != nil {
+            do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+        }
+        while !Task.isCancelled && token == session {
             do {
-                let (planes, source) = try await service.fetch(area)
+                let requestedArea = area
+                let (planes, source) = try await service.fetch(requestedArea)
                 try Task.checkCancellation()
-                local = planes
+                guard token == session, requestedArea == area else { return }
+                let now = Date.now
+                recentLocal = recentLocal.filter { now.timeIntervalSince($0.value) < 120 }
+                local = planes.filter { plane in
+                    let fix = now.addingTimeInterval(-(plane.seen_pos ?? 0))
+                    guard fix >= (recentLocal[plane.id] ?? .distantPast).addingTimeInterval(-1) else { return false }
+                    recentLocal[plane.id] = fix
+                    return true
+                }
+                refreshing = false
                 combine()
-                updated = .now
+                updated = now
                 message = source
             } catch {
-                if Task.isCancelled { return }
+                guard !Task.isCancelled, token == session else { return }
+                refreshing = false
                 if let updated, Date.now.timeIntervalSince(updated) < 30 {
                     message = "Last known · Retrying"
                 } else {
@@ -96,7 +135,7 @@ final class RadarViewModel {
                     updated = nil
                 }
             }
-            do { try await Task.sleep(for: .seconds(10)) } catch { return }
+            do { try await Task.sleep(for: .seconds(interval)) } catch { return }
         }
     }
 }

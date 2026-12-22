@@ -7,5 +7,5 @@ trap 'rm -f "$temp/check"; rmdir "$temp"' EXIT
 swiftc -parse SpotterLog/*/*.swift
 swiftc -swift-version 6 -strict-concurrency=complete SpotterLog/Models/*.swift \
   SpotterLog/Services/{ADSBService,WorldTraffic,FlightInfo,AircraftPhoto,StorageService,LocalStorageService,SupabaseService}.swift \
-  SpotterLog/ViewModels/FeedViewModel.swift Tests/CoreChecks.swift -o "$temp/check"
+  SpotterLog/ViewModels/{FeedViewModel,RadarViewModel}.swift Tests/{CoreChecks,RadarChecks}.swift -o "$temp/check"
 "$temp/check"
