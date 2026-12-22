@@ -294,15 +294,19 @@ function App() {
     };
   }, [s?.id]);
   useEffect(() => {
-    if (s && location.hash.startsWith("#catch/")) {
+    function openCard() {
+      if (!s || !location.hash.startsWith("#catch/")) return;
       const cid = location.hash.slice(7);
       if (s.mine.some((c) => c.id === cid && c.status === "verified")) {
         select(cid);
         go(3);
       } else say("Catch unavailable for this account.");
-      history.replaceState(null, "", location.pathname);
+      history.replaceState(null, "", location.href.split("#")[0]);
     }
-  }, [s?.id]);
+    openCard();
+    window.addEventListener("hashchange",openCard);
+    return () => window.removeEventListener("hashchange",openCard);
+  }, [s]);
   function exit() {
     if (id !== "sample") void db.auth.signOut({ scope: "local" });
     identify("");
@@ -417,7 +421,7 @@ function App() {
         ) : page === 2 ? (
           <Challenges s={s} reload={reload} />
         ) : page === 3 ? (
-          <Studio s={s} initial={selected} />
+          <Studio key={selected} s={s} initial={selected} />
         ) : (
           <Review
             s={s}
@@ -664,6 +668,8 @@ function Capture({
   function choose(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
+    set(undefined); U(""); T(""); F(0);
     if (
       file.size > 8388608 ||
       !["image/jpeg", "image/png"].includes(file.type)

@@ -1,10 +1,11 @@
+import {cardLink} from "./platform";
 import QRCode from "qrcode";
 import { PDFDocument, rgb } from "pdf-lib";
 import { layout, mm, type Paper } from "./layout";
 import { local, signed, tier, utc, type State, type Catch } from "./data";
 function image(url: string) {
   const img = new Image();
-  img.crossOrigin = "anonymous";
+  if (url.startsWith("https:")) img.crossOrigin = "anonymous";
   img.src = url;
   return img.decode().then(() => img);
 }
@@ -62,7 +63,7 @@ export async function card(s: State, c: Catch, back: boolean) {
       utc(c),
       local(c, a),
     ].forEach((v, i) => text(v, 300 + i * 65, 34));
-    const url = location.origin + location.pathname + "#catch/" + c.id;
+    const url = cardLink(c.id);
     const code = await image(
       await QRCode.toDataURL(url, { width: 250, margin: 4 }),
     );

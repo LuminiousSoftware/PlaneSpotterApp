@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>AirDex</string>
+<key>CFBundleDisplayName</key><string>AirDex</string>
+<key>CFBundleExecutable</key><string>AirDex</string>
+<key>CFBundleIdentifier</key><string>com.luminioussoftware.airdex</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.0.0</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+<key>LSRequiresIPhoneOS</key><true/>
+<key>MinimumOSVersion</key><string>17.0</string>
+<key>UIDeviceFamily</key><array><integer>1</integer></array>
+<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+<key>UIApplicationSupportsMultipleScenes</key><false/>
+<key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+<key>UISceneConfigurationName</key><string>AirDex</string>
+<key>UISceneDelegateClassName</key><string>AirScene</string>
+</dict></array></dict></dict>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>airdex</string></array></dict></array>
+<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60x60</string></array></dict></dict>
+<key>NSCameraUsageDescription</key><string>Take an aircraft photo for your AirDex collection.</string>
+<key>NSPhotoLibraryUsageDescription</key><string>Choose an aircraft photo to submit for review.</string>
+<key>NSPhotoLibraryAddUsageDescription</key><string>Save an exported aircraft card to Photos.</string>
+</dict></plist>

@@ -1,3 +1,4 @@
+import {saveFile, exportID, native} from "./platform";
 import { useEffect, useState } from "react";
 import { Award, Download, RotateCcw, ShieldCheck, Users } from "lucide-react";
 import { action, unwrap, type State, type Player } from "./data";
@@ -224,7 +225,7 @@ export function Studio({ s, initial }: { s: State; initial: string }) {
         (pdf ? paper + ".pdf" : back ? "back.png" : "front.png");
       if (s.id !== "sample") {
         const path =
-          s.id + "/" + first.id + "/" + crypto.randomUUID() + "-" + name;
+          s.id + "/" + first.id + "/" + exportID() + "-" + name;
         unwrap(await db.storage.from("card-exports").upload(path, blob));
         await action("export", {
           ids: pdf ? picked.map((x) => x.id) : [first.id],
@@ -233,12 +234,7 @@ export function Studio({ s, initial }: { s: State; initial: string }) {
           path,
         });
       }
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      R("Download ready · " + name);
+      R(await saveFile(blob, name));
     } catch (e) {
       M((e as Error).message);
     } finally {
@@ -324,7 +320,7 @@ export function Studio({ s, initial }: { s: State; initial: string }) {
               onClick={() => download(true)}
             >
               <Download />
-              {busy ? "Exporting…" : "Download 3 × 3 PDF"}
+              {busy ? "Exporting…" : native ? "Share 3 × 3 PDF" : "Download 3 × 3 PDF"}
             </button>
             <button
               className="secondary"

@@ -1,61 +1,24 @@
-name: Build unsigned SpotterLog
+name: Build unsigned AirDex
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   package:
     runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
-      - name: Select Xcode 26
-        run: |
-          xcodebuild -version
-          developer="$(python3 - <<'PY'
-          import glob, re
-          paths = glob.glob('/Applications/Xcode_26*.app/Contents/Developer')
-          print(max(paths, key=lambda p: tuple(map(int, re.findall(r'\d+', p)))))
-          PY
-          )"
-          echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
-          DEVELOPER_DIR="$developer" xcodebuild -version | grep '^Xcode 26'
       - uses: actions/checkout@v6
-      - name: Check radar and persistence
-        run: Tests/check.sh
-      - name: Install XcodeGen
-        run: |
-          if [[ "$(uname -m)" == arm64 ]]; then
-            brew install xcodegen
-          else
-            # Homebrew no longer publishes Intel bottles. Use the verified universal release.
-            cd "$RUNNER_TEMP"
-            curl --fail --location --retry 3 -o xcodegen.zip \
-              https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
-            echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c -
-            unzip -q xcodegen.zip
-            echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
-          fi
-      - name: Generate project
-        run: xcodegen generate
-      - name: Build for iPhone
-        run: |
-          xcodebuild -project SpotterLog.xcodeproj -scheme SpotterLog -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath build clean build
-      - name: Package unsigned IPA
-        run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/SpotterLog.app Payload/
-          test -x Payload/SpotterLog.app/SpotterLog
-          zip -qry SpotterLog-unsigned.ipa Payload
-          test -s SpotterLog-unsigned.ipa
-          unzip -tq SpotterLog-unsigned.ipa
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build AirDex for iPhone
+        run: airdex/ios/build.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: SpotterLog-unsigned
-          path: SpotterLog-unsigned.ipa
+          name: AirDex-unsigned
+          path: airdex/AirDex-unsigned.ipa
           if-no-files-found: error
