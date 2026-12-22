@@ -3,6 +3,7 @@ import SwiftUI
 struct AircraftDetailSheet: View {
     let selection: Aircraft
     let model: RadarViewModel
+    @State private var airframe: Airframe?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -14,9 +15,9 @@ struct AircraftDetailSheet: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(plane.callsign).font(.title2.bold()).foregroundStyle(.yellow)
-                    Text(plane.r ?? plane.hex.uppercased()).font(.subheadline.monospaced())
+                    Text(plane.r ?? airframe?.registration ?? plane.hex.uppercased()).font(.subheadline.monospaced())
                 }
-                if let type = plane.t {
+                if let type = plane.t ?? airframe?.icao_type {
                     Text(type).font(.caption.bold()).padding(6)
                         .background(.cyan.opacity(0.2), in: .rect(cornerRadius: 6))
                 }
@@ -35,6 +36,8 @@ struct AircraftDetailSheet: View {
                 VStack(spacing: 14) {
                     PlanePicture(lookup: model.mock ? nil : AircraftPhoto.lookupURL(for: plane),
                                  demo: model.mock)
+                    RouteCard(plane: plane, current: report != nil, demo: model.mock)
+                        .id(FlightInfo.callsign(plane))
                     if let report {
                         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
                             GridRow {
@@ -56,9 +59,33 @@ struct AircraftDetailSheet: View {
                             .foregroundStyle(.yellow)
                     }
                     VStack(spacing: 10) {
-                        if let name = plane.desc { LabeledContent("Aircraft", value: name) }
+                        Label("Aircraft details", systemImage: "airplane")
+                            .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        if let manufacturer = airframe?.manufacturer {
+                            LabeledContent("Manufacturer", value: manufacturer)
+                        }
+                        LabeledContent("Model", value: airframe?.type ?? plane.desc ?? plane.t ?? "—")
+                        LabeledContent("Registration", value: plane.r ?? airframe?.registration ?? "—")
+                        if let owner = airframe?.registered_owner {
+                            LabeledContent("Registered owner", value: owner)
+                        }
+                        if let country = airframe?.registered_owner_country_name {
+                            LabeledContent("Owner country", value: country)
+                        }
                         LabeledContent("ICAO address", value: plane.hex.uppercased())
-                        LabeledContent("Squawk", value: report?.squawk ?? "—")
+                        if let report {
+                            Divider()
+                            Label("Position & signal", systemImage: "antenna.radiowaves.left.and.right")
+                                .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                            LabeledContent("Coordinates", value: String(format: "%.4f°, %.4f°", report.lat, report.lon))
+                            if report.alt_baro != nil, let geometric = report.alt_geom {
+                                LabeledContent("Geometric altitude", value: Aircraft.reading(geometric, " ft"))
+                            }
+                            if report.track != nil, let heading = report.true_heading {
+                                LabeledContent("True heading", value: Aircraft.reading(heading, "°"))
+                            }
+                            LabeledContent("Squawk", value: report.squawk ?? "—")
+                        }
                         Divider()
                         HStack {
                             Text(local ? model.message : model.worldStatus)
@@ -71,7 +98,8 @@ struct AircraftDetailSheet: View {
                         .foregroundStyle(.secondary)
                     }
                     .font(.subheadline.monospacedDigit())
-                    .padding(.horizontal, 4)
+                    .padding()
+                    .background(.white.opacity(0.06), in: .rect(cornerRadius: 18))
                 }
                 .padding(.horizontal)
                 .padding(.bottom)
@@ -79,7 +107,11 @@ struct AircraftDetailSheet: View {
         }
         .background(Color(red: 0.045, green: 0.085, blue: 0.14))
         .environment(\.colorScheme, .dark)
-        .presentationDetents([.fraction(0.62), .large])
+        .task(id: plane.id) {
+            guard !model.mock else { return }
+            airframe = try? await FlightInfo.airframe(plane.id)
+        }
+        .presentationDetents([.fraction(0.82), .large])
         .presentationDragIndicator(.visible)
     }
 

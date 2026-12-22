@@ -55,6 +55,21 @@ struct CoreChecks {
         """.utf8))
         precondition(partial.count == 1 && partial[0].squawk == "0012" && partial[0].gs == nil)
 
+        precondition(FlightInfo.callsign(valid[0]) == "ABC")
+        precondition(FlightInfo.callsign(reports[0]) == nil)
+        let route = try FlightInfo.decodeRoute(Data("""
+        {"response":{"flightroute":{"callsign_iata":"BA117",
+        "origin":{"name":"Heathrow","iata_code":"LHR"},
+        "destination":{"name":"Kennedy","icao_code":"KJFK","latitude":1,"longitude":3}}}}
+        """.utf8))
+        precondition(route?.origin.code == "LHR" && route?.destination.code == "KJFK")
+        precondition(route?.destination.distance(from: valid[0]) == "0 NM")
+        precondition(route?.origin.distance(from: valid[0]) == nil)
+        let airframe = try FlightInfo.decodeAirframe(Data("""
+        {"response":{"aircraft":{"manufacturer":"Airbus","registration":"D-AIBD"}}}
+        """.utf8))
+        precondition(airframe?.registration == "D-AIBD" && airframe?.manufacturer == "Airbus")
+
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let feed = FeedViewModel(storage: LocalStorageService(folder: dir))
