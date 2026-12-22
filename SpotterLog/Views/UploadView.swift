@@ -9,20 +9,23 @@ struct UploadView: View {
 
     var body: some View {
         @Bindable var draft = draft
+        // PhotosPicker uses a Sendable label builder. Snapshot UI state on the main actor.
+        let preview = draft.jpeg
+        let isImporting = draft.importing
         NavigationStack {
             Form {
                 Section {
                     PhotosPicker(selection: $draft.selection, matching: .images) {
                         VStack(spacing: 12) {
-                            if let data = draft.jpeg, let image = UIImage(data: data) {
+                            if let data = preview, let image = UIImage(data: data) {
                                 Image(uiImage: image).resizable().scaledToFit()
                                     .clipShape(.rect(cornerRadius: 16))
-                            } else if draft.importing {
+                            } else if isImporting {
                                 ProgressView()
                             } else {
                                 Image(systemName: "photo.badge.plus").font(.largeTitle)
                             }
-                            Text(draft.jpeg == nil ? "Choose a photo" : "Change photo")
+                            Text(preview == nil ? "Choose a photo" : "Change photo")
                         }
                         .frame(maxWidth: .infinity).padding(.vertical)
                     }
