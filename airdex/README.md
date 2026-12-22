@@ -63,3 +63,9 @@ On macOS with Xcode, Node 24 and Python 3, run `ios/build.sh` from this director
 For release testing, launch on a signed device, test the camera and library, cancel and complete a share, open a real verified card link from cold launch and while active, then reopen after backgrounding. Browser checks support `WEBKIT=1 APP_URL=http://localhost:3000 npm run test:ui` with Playwright WebKit installed and the preview running.
 
 The production build embeds the scripts, styles, fonts and sample images in a single HTML file. The iPhone shell opens that file directly with WKWebView. After building and installing Playwright WebKit, run `node tests/offline.mjs` to test startup without a server. Pass the extracted www/index.html path as the first argument to check a packaged build. This test simulates the iOS share handler.
+
+## Content updates from Supabase
+
+From iOS 1.0.3 onward, publish a badge in reward_packs and optionally add recognition cards in reward_cards. Assign a pack to a profile by inserting its user_id and pack_id in user_rewards through an administrator connection. Remove that assignment to revoke it. The legacy founding_pack flag remains for old builds. The sample binder uses offline fixtures.
+
+Signed-in clients read their own rewards on refresh, when returning to the app and each minute while visible. Existing catalog and challenge formats also come from Supabase. Keep executable code, new features and bug fixes in versioned releases. Run node tests/rewards.mjs after building to exercise grants and revocations with WebKit and mock responses.

@@ -1,4 +1,4 @@
-import { FoundingPack } from "./FoundingPack";
+import { RewardPack } from "./Rewards";
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -288,9 +288,11 @@ function App() {
       if (!document.hidden) reload();
     };
     const job = setInterval(tick, 60000);
+    document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
     return () => {
       clearInterval(job);
+      document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("focus", tick);
     };
   }, [s?.id]);
@@ -491,7 +493,9 @@ function Binder({
           Log a catch
         </button>
       </section>
-      {s.profile.founding_pack && <FoundingPack />}
+      {s.rewards === null
+        ? <p role="status">Rewards unavailable. Tap Refresh to try again.</p>
+        : s.rewards.map(pack => <RewardPack key={pack.id} pack={pack} />)}
       <div className="tabs">
         {["Collection", "In review", "All catches"].map((title) => (
           <button

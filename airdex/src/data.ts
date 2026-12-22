@@ -43,13 +43,20 @@ export type Catch = {
   rejection_reason?: string;
 };
 export type Player = {
-  founding_pack?: boolean;
+
   handle: string;
   rank_tier: string;
   xp: number;
   n: number;
 };
+export type Reward = {
+  id: string;
+  title: string;
+  description: string;
+  cards: {code: string; name: string; color: string; cue: string}[];
+};
 export type State = {
+  rewards: Reward[] | null;
   id: string;
   profile: Player;
   airports: Airport[];
@@ -124,7 +131,7 @@ export async function load(id: string): Promise<State | null> {
   );
   if (!profile) return null;
   const home = await action("home");
-  const [airports, types, mine, queue, clubs, challenges, progress] =
+  const [airports, types, mine, queue, clubs, challenges, progress, rewards] =
     await Promise.all([
       rows("airports"),
       rows("aircraft_types"),
@@ -133,6 +140,11 @@ export async function load(id: string): Promise<State | null> {
       rows("communities"),
       rows("weekly_challenges"),
       rows("challenge_progress"),
+      db.from("reward_packs")
+        .select("id,title,description,cards:reward_cards(code,name,color,cue,position)")
+        .order("id")
+        .order("position", { referencedTable: "reward_cards" })
+        .then(({data, error}) => error ? null : data),
     ]);
   const weeks = challenges
     .filter(
@@ -147,6 +159,7 @@ export async function load(id: string): Promise<State | null> {
   return {
     id,
     profile,
+    rewards,
     airports,
     types,
     mine: mine.sort((a, b) => b.created_at.localeCompare(a.created_at)),
@@ -159,6 +172,11 @@ export async function load(id: string): Promise<State | null> {
   };
 }
 export function sample(): State {
+  const cards = [
+  ["A388", "Airbus A380", "#ffba55", "Look for two rows of windows along the full fuselage and four engines under the wings."],
+  ["B744", "Boeing 747-400", "#76dfcb", "Look for a short upper deck behind the cockpit, four engines and upright winglets on most variants."],
+  ["B789", "Boeing 787-9", "#9ebeff", "Look for two engines with sawtooth edges at the rear and long, swept wingtips. Check the registration to confirm the variant."],
+];
   const airports = [
     {
       icao: "LEMG",
@@ -235,7 +253,11 @@ export function sample(): State {
   ];
   return {
     id: "sample",
-    profile: { founding_pack: true, handle: "skywatch", xp: 200, n: 2, rank_tier: "Cadet" },
+    rewards: [{
+      id: "sample", title: "Sample Spotter", description: "Preview these spotting guides.",
+      cards: cards.map(([code,name,color,cue]) => ({code,name,color,cue})),
+    }],
+    profile: { handle: "skywatch", xp: 200, n: 2, rank_tier: "Cadet" },
     reviewer: true,
     airports,
     types,

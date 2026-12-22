@@ -1,12 +1,10 @@
 import { Award } from "lucide-react";
 
-const cards = [
-  ["A388", "Airbus A380", "#ffba55", "Look for two rows of windows along the full fuselage and four engines under the wings."],
-  ["B744", "Boeing 747-400", "#76dfcb", "Look for a short upper deck behind the cockpit, four engines and upright winglets on most variants."],
-  ["B789", "Boeing 787-9", "#9ebeff", "Look for two engines with sawtooth edges at the rear and long, swept wingtips. Check the registration to confirm the variant."],
-];
+import { Plane } from "lucide-react";
+import type { Reward } from "./data";
 
 function Silhouette({ code }: { code: string }) {
+  if (!["B789", "A388", "B744"].includes(code)) return <Plane size={60} />;
   const dream = code === "B789";
   return (
     <svg viewBox="0 0 180 72" aria-hidden="true" fill="currentColor">
@@ -22,15 +20,16 @@ function Silhouette({ code }: { code: string }) {
   );
 }
 
-export function FoundingPack() {
+export function RewardPack({ pack }: { pack: Reward }) {
+  const cards = pack.cards;
   return (
     <section className="founding">
-      <div className="kicker"><Award size={18} /> Founding Spotter</div>
-      <details>
-        <summary>Open your 3 recognition cards</summary>
-        <p>These are spotting guides. Your verified total only counts your own catches.</p>
+      <div className="kicker"><Award size={18} /> {pack.title}</div>
+      {cards.length > 0 ? <details>
+        <summary>{cards.length} recognition {cards.length === 1 ? "card" : "cards"}</summary>
+        <p>{pack.description}</p>
         <div className="guides">
-          {cards.map(([code, name, color, cue]) => (
+          {cards.map(({code, name, color, cue}) => (
             <article key={code} style={{color}}>
               <span className="kicker">{code}</span>
               <Silhouette code={code} />
@@ -39,7 +38,7 @@ export function FoundingPack() {
             </article>
           ))}
         </div>
-      </details>
+      </details> : pack.description && <p>{pack.description}</p>}
     </section>
   );
 }

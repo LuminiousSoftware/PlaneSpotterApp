@@ -28,6 +28,14 @@ try {
     await action(u, "profile", { handle: "p" + u.slice(0, 8) });
     await pool.query("insert into airdex.reviewers values($1)", [u]);
   }
+  await pool.query("insert into user_rewards(user_id,pack_id) values ($1,'founding')", [owner]);
+  assert.equal((await as(owner, "select * from reward_cards")).length, 3);
+  assert.equal((await as(r1, "select * from reward_cards")).length, 0);
+  assert.equal((await as(r1, "select * from reward_packs")).length, 0);
+  await assert.rejects(as(r1, "insert into user_rewards(user_id,pack_id) values ($1,'founding')", [r1]), /permission denied/);
+  await pool.query("delete from user_rewards where user_id=$1", [owner]);
+  assert.equal((await as(owner, "select * from reward_cards")).length, 0);
+  console.log("PASS private rewards, self-grant prevention and revocation");
   const payload = {
     id,
     airport: "LEMG",
