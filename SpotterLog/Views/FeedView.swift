@@ -9,26 +9,35 @@ struct FeedView: View {
     var body: some View {
         let posts = feed.posts.filter { mine ? $0.sample == nil : $0.published }
         NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: 24) {
-                    Picker("Show spots", selection: $mine) {
-                        Text("Community").tag(false)
-                        Text("My log").tag(true)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 24) {
+                        Picker("Show spots", selection: $mine) {
+                            Text("Community").tag(false)
+                            Text("My log").tag(true)
+                        }
+                        .pickerStyle(.segmented).padding(.horizontal).id("feed-top")
+                        if !feed.loaded {
+                            if feed.busy { ProgressView() }
+                            else { Button("Retry") { Task { await feed.load() } } }
+                        } else if posts.isEmpty {
+                            ContentUnavailableView("No spots yet", systemImage: "camera",
+                                                   description: Text("Add your first photo in New spot."))
+                        }
+                        ForEach(posts) { post in
+                            SpotCard(post: post) { pending = post }
+                            Divider()
+                        }
                     }
-                    .pickerStyle(.segmented).padding(.horizontal)
-                    if !feed.loaded {
-                        if feed.busy { ProgressView() }
-                        else { Button("Retry") { Task { await feed.load() } } }
-                    } else if posts.isEmpty {
-                        ContentUnavailableView("No spots yet", systemImage: "camera",
-                                               description: Text("Add your first photo in New spot."))
-                    }
-                    ForEach(posts) { post in
-                        SpotCard(post: post) { pending = post }
-                        Divider()
-                    }
+                    .padding(.vertical)
                 }
-                .padding(.vertical)
+                .onChange(of: feed.posts.count) { old, new in
+                    guard new > old else { return }
+                    proxy.scrollTo("feed-top", anchor: .top)
+                }
+                .onChange(of: mine) { _, _ in
+                    proxy.scrollTo("feed-top", anchor: .top)
+                }
             }
             .navigationTitle(mine ? "My log" : "Community")
             .alert("Delete this spot?", isPresented: Binding(get: { pending != nil },

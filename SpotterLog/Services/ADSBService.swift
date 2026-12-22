@@ -3,7 +3,9 @@ import Foundation
 import FoundationNetworking
 #endif
 
-struct ADSBService: Sendable {
+actor ADSBService {
+    private var retryAfter: [String: Date] = [:]
+
     enum Failure: Error { case unavailable }
     private struct Row: Decodable {
         let plane: Aircraft?
@@ -22,13 +24,25 @@ struct ADSBService: Sendable {
     func fetch(_ center: Point) async throws -> ([Aircraft], String) {
         for host in ["api.airplanes.live", "api.adsb.one", "api.adsb.lol"] {
             try Task.checkCancellation()
+            if let next = retryAfter[host], next > Date.now { continue }
             let path = String(format: "/v2/point/%.4f/%.4f/100", locale: Locale(identifier: "en_US_POSIX"),
                               center.lat, center.lon)
             guard let url = URL(string: "https://\(host)\(path)") else { continue }
             do {
                 let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
                 let (data, response) = try await URLSession.shared.data(for: request)
-                guard (response as? HTTPURLResponse)?.statusCode == 200 else { continue }
+                guard let http = response as? HTTPURLResponse else { continue }
+                switch http.statusCode {
+                case 200: break
+                case 401, 403:
+                    retryAfter[host] = Date.now.addingTimeInterval(900)
+                    continue
+                case 429:
+                    let delay = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 60
+                    retryAfter[host] = Date.now.addingTimeInterval(max(delay, 60))
+                    continue
+                default: continue
+                }
                 return (try Self.decode(data), host)
             } catch { try Task.checkCancellation() }
         }

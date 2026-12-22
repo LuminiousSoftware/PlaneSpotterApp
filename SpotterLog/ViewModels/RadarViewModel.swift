@@ -3,6 +3,7 @@ import Observation
 
 @MainActor @Observable
 final class RadarViewModel {
+    private let service = ADSBService()
     let location = LocationService()
     var mock = false
     var highlight = false
@@ -26,7 +27,7 @@ final class RadarViewModel {
         message = "Connecting…"
         while !Task.isCancelled {
             do {
-                let (planes, source) = try await ADSBService().fetch(center)
+                let (planes, source) = try await service.fetch(center)
                 try Task.checkCancellation()
                 aircraft = planes
                 updated = .now
