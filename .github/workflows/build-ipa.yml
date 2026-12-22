@@ -24,6 +24,8 @@ jobs:
           echo "DEVELOPER_DIR=$developer" >> "$GITHUB_ENV"
           DEVELOPER_DIR="$developer" xcodebuild -version | grep '^Xcode 26'
       - uses: actions/checkout@v4
+      - name: Check radar and persistence
+        run: Tests/check.sh
       - name: Generate project
         run: |
           brew install xcodegen

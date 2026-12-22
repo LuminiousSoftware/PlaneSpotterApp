@@ -20,7 +20,7 @@ struct ADSBService: Sendable {
     }
 
     func fetch(_ center: Point) async throws -> ([Aircraft], String) {
-        for host in ["api.airplanes.live", "api.adsb.one"] {
+        for host in ["api.airplanes.live", "api.adsb.one", "api.adsb.lol"] {
             try Task.checkCancellation()
             let path = String(format: "/v2/point/%.4f/%.4f/100", locale: Locale(identifier: "en_US_POSIX"),
                               center.lat, center.lon)

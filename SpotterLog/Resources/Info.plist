@@ -21,7 +21,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Center radar near you. Live radar sends your search coordinates to airplanes.live or adsb.one.</string>
+	<string>Center radar near you. Live radar sends your search coordinates to airplanes.live, adsb.one or adsb.lol.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose aircraft photos to save in your local spotting log.</string>
 	<key>UIApplicationSceneManifest</key>
