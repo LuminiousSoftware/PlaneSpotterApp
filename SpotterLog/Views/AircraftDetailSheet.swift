@@ -3,13 +3,17 @@ import SwiftUI
 struct AircraftDetailSheet: View {
     let selection: Aircraft
     let model: RadarViewModel
-    @State private var airframe: Airframe?
+    let route: FlightRoute?
+    let loading, failed: Bool
+    let retry: () -> Void
+    @State private var record: Airframe?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         // The sheet item is a snapshot. Read the latest report on each radar update.
         let report = model.aircraft.first { $0.id == selection.id }
         let plane = report ?? selection
+        let airframe = record?.agrees(with: plane) == true ? record : nil
         let local = model.localIDs.contains(plane.id)
         VStack(spacing: 0) {
             HStack {
@@ -36,8 +40,8 @@ struct AircraftDetailSheet: View {
                 VStack(spacing: 14) {
                     PlanePicture(lookup: model.mock ? nil : AircraftPhoto.lookupURL(for: plane),
                                  demo: model.mock)
-                    RouteCard(plane: plane, current: report != nil, demo: model.mock)
-                        .id(FlightInfo.callsign(plane))
+                    RouteCard(plane: plane, current: report != nil, demo: model.mock,
+                              route: route, loading: loading, failed: failed, retry: retry, trail: model.trail.points)
                     if let report {
                         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
                             GridRow {
@@ -65,6 +69,9 @@ struct AircraftDetailSheet: View {
                     VStack(spacing: 10) {
                         Label("Aircraft details", systemImage: "airplane")
                             .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        if record != nil && airframe == nil {
+                            Text("Registry conflict · Showing radar data only").font(.caption).foregroundStyle(.orange)
+                        }
                         if let manufacturer = airframe?.manufacturer {
                             LabeledContent("Manufacturer", value: manufacturer)
                         }
@@ -94,7 +101,7 @@ struct AircraftDetailSheet: View {
                         HStack {
                             Text(local ? model.message : model.worldStatus)
                             Spacer()
-                            if report != nil, let updated = local ? model.updated : model.worldDate {
+                            if report != nil, let updated = model.fixTime(plane) {
                                 Text("\(updated, style: .relative) ago")
                             }
                         }
@@ -113,7 +120,7 @@ struct AircraftDetailSheet: View {
         .environment(\.colorScheme, .dark)
         .task(id: plane.id) {
             guard !model.mock else { return }
-            airframe = try? await FlightInfo.airframe(plane.id)
+            record = try? await FlightInfo.airframe(plane.id)
         }
         .presentationDetents([.fraction(0.82), .large])
         .presentationDragIndicator(.visible)

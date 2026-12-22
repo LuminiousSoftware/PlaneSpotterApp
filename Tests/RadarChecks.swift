@@ -35,3 +35,39 @@ import Foundation
         precondition(stale == nil)
     }
 }
+
+func checkFlightDetails() throws {
+    let flights = try ADSBService.decode(Data("""
+    {"ac":[
+      {"hex":"1","flight":"TST10","lat":0,"lon":3,"track":90,"gs":300},
+      {"hex":"2","flight":"TST10","lat":0,"lon":3,"track":270,"gs":300},
+      {"hex":"3","flight":"TST10","lat":10,"lon":3,"track":90,"gs":300},
+      {"hex":"4","flight":"TST20","lat":0,"lon":3,"track":90,"gs":300},
+      {"hex":"5","flight":"TST10","lat":0,"lon":3,"alt_baro":"ground"},
+      {"hex":"6","flight":"TST10","lat":0,"lon":3}
+    ]}
+    """.utf8))
+    let parsed = try FlightInfo.decodeRoute(Data("""
+    {"response":{"flightroute":{"callsign_icao":"TST10",
+    "origin":{"name":"A","latitude":0,"longitude":0},
+    "destination":{"name":"B","latitude":0,"longitude":6}}}}
+    """.utf8))
+    guard let route = parsed else { fatalError("Missing test route") }
+    precondition(flights.map { route.check($0) } ==
+        [.plausible, .direction, .position, .mismatch, .position, .missing])
+    let record = try FlightInfo.decodeAirframe(Data("""
+    {"response":{"aircraft":{"mode_s":"341001","registration":"ECMXV","icao_type":"A359"}}}
+    """.utf8))
+    precondition(record?.agrees(with: ADSBService.mock[0]) == true)
+    precondition(record?.agrees(with: ADSBService.mock[1]) == false)
+    var track = FlightTrack()
+    let time = Date.now
+    track.record(.malaga, at: time)
+    track.record(Point(lat: 36.68, lon: -4.5), at: time.addingTimeInterval(10))
+    track.record(Point(lat: 0, lon: 0), at: time)
+    precondition(track.points.count == 2)
+    track.record(Point(lat: 36.69, lon: -4.5), at: time.addingTimeInterval(200))
+    precondition(track.points.count == 1)
+    track.record(Point(lat: 0, lon: 0), at: time.addingTimeInterval(201))
+    precondition(track.points.count == 1)
+}
