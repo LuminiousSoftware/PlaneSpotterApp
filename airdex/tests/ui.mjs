@@ -50,6 +50,9 @@ try {
   await shot("pending");
   await click("Capture");
   await shot("capture");
+  await p.setViewportSize({width:320,height:780});
+  await shot("narrow-capture");
+  await p.setViewportSize({width:390,height:844});
   const upload = p.getByLabel("Upload", { exact: true });
   await upload.setInputFiles("public/liner.jpg");
   await p.getByAltText("Selected aircraft").waitFor();

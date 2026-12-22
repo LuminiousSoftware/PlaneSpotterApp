@@ -992,3 +992,5 @@ nav {color:#94abc1}
 .skyline {height:56cqw;min-height:170px}
 @media(min-width:761px){.licenseTop {padding-left:7%}}
 @media(max-width:359px){.findPlane .secondary {padding:7px}.findPlane input {padding:0 7px}.shell .hero {padding:18px}}
+.capture .drop {width:100%;max-width:100%;min-width:0;min-height:188px;padding:8px;gap:12px}
+.capture .row label {position:relative;overflow:hidden} input[type=file]{padding:0;clip-path:inset(50%);border:0}
