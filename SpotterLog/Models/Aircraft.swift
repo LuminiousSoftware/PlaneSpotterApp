@@ -78,3 +78,20 @@ struct Aircraft: Identifiable, Codable, Sendable {
         return String(best.key)
     }
 }
+
+extension Aircraft {
+    static func reading(_ value: Double?, _ unit: String) -> String {
+        guard let value else { return "—" }
+        return value.formatted(.number.precision(.fractionLength(0))) + unit
+    }
+
+    var altitudeText: String {
+        switch alt_baro {
+        case .ground: "On ground"
+        case .feet(let feet): Self.reading(feet, " ft")
+        case nil: Self.reading(alt_geom, " ft")
+        }
+    }
+
+    var speedText: String { Self.reading(gs, " kt") }
+}

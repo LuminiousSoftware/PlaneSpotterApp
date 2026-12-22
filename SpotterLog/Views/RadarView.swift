@@ -87,7 +87,7 @@ struct RadarView: View {
             .glassEffect(.regular, in: .rect(cornerRadius: 28))
             .padding(.horizontal)
         }
-        .sheet(item: $model.selected) { AircraftDetailSheet(plane: $0) }
+        .sheet(item: $model.selected) { AircraftDetailSheet(selection: $0, model: model) }
         .task(id: query) {
             guard query.active, !Task.isCancelled else { return }
             camera = query.center.camera

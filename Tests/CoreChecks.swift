@@ -17,6 +17,19 @@ struct CoreChecks {
         let valid = try ADSBService.decode(mixed)
         precondition(valid.count == 1 && valid[0].callsign == "ABC")
 
+        precondition(planes[0].speedText == "147 kt")
+        precondition(planes[4].altitudeText == "On ground" && planes[4].speedText == "8 kt")
+        precondition(valid[0].speedText == "—" && valid[0].altitudeText == "—")
+        precondition(AircraftPhoto.lookupURL(for: planes[0])?.path == "/pub/photos/reg/EC-MXV")
+        precondition(AircraftPhoto.lookupURL(for: valid[0]) == nil)
+        let reports = try ADSBService.decode(Data("""
+        {"ac":[{"hex":"3C6444","lat":1,"lon":3,"alt_geom":850,"gs":0},
+               {"hex":"abcdef","lat":1,"lon":3,"alt_geom":850,"alt_baro":800,"gs":98.7}]}
+        """.utf8))
+        precondition(AircraftPhoto.lookupURL(for: reports[0])?.path == "/pub/photos/hex/3c6444")
+        precondition(reports[0].altitudeText == "850 ft" && reports[0].speedText == "0 kt")
+        precondition(reports[1].altitudeText == "800 ft" && reports[1].speedText == "99 kt")
+
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let feed = FeedViewModel(storage: LocalStorageService(folder: dir))
