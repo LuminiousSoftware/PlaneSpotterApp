@@ -28,6 +28,7 @@ async function player(handle, founder) {
       await c.query("set local role authenticated");
       if (path.endsWith("/token")) json={access_token:"test-only",refresh_token:"fixture",expires_in:3600,token_type:"bearer",user:{id}};
       if (path.endsWith("/users")) json=(await c.query("select * from users")).rows;
+      if (path.endsWith("/weekly_challenges")) json=(await c.query("select * from weekly_challenges")).rows;
       if (path.endsWith("/airdex_action")) {
         const {op,d}=route.request().postDataJSON();
         json=(await c.query("select public.airdex_action($1,$2) as result",[op,d])).rows[0].result;
@@ -54,7 +55,10 @@ try {
   const a=await player("luminious",true), b=await player("wingtip",false);
   await tap(a,"Ranks");
   await a.getByText("Founding Spotter",{exact:true}).waitFor();
-  await a.screenshot({path:"/tmp/air-ranks104.png"});
+  await a.screenshot({path:"/tmp/air-ranks105.png"});
+  await tap(a,"First sighting");
+  await a.getByText(/Get your first aircraft photo verified/).waitFor();
+  await tap(a,"First sighting");
   await tap(b,"Ranks");
   assert.equal(await b.getByText("Founding Spotter").count(),0);
   await tap(a,"Friends");
@@ -67,7 +71,7 @@ try {
   await b.getByText("My friends · 1").waitFor();
   await refresh(a);
   await a.getByText("My friends · 1").waitFor();
-  await a.screenshot({path:"/tmp/air-friends104.png"});
+  await a.screenshot({path:"/tmp/air-friends105.png"});
   await tap(a,"Remove");
   await tap(a,"Confirm removal");
   await a.getByText("My friends · 0").waitFor();

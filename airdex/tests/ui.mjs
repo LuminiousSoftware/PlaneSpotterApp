@@ -41,6 +41,11 @@ try {
   await p.getByText("Invalid login credentials").waitFor();
   await click("Explore sample");
   await shot("binder");
+  await click("Filters");
+  await p.getByLabel("Rarity").selectOption("Legendary");
+  assert.equal(await p.locator(".tile").count(), 1);
+  await p.getByLabel("Rarity").selectOption("");
+  await click("Filters");
   await click("In review");
   await shot("pending");
   await click("Capture");

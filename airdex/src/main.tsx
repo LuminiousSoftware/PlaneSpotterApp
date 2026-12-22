@@ -1,3 +1,4 @@
+import { Airframe } from "./Airframe";
 import { Friends } from "./Friends";
 import { RewardPack } from "./Rewards";
 import React, { useEffect, useState } from "react";
@@ -7,6 +8,7 @@ import {
   BookOpen,
   Trophy,
   Layers,
+  SlidersHorizontal,
   ScanLine,
   LogOut,
   Plane,
@@ -227,7 +229,7 @@ export function Photo({ path }: { path: string }) {
     <span>Image unavailable</span>
   ) : src ? (
     <img
-      loading="lazy"
+      loading={path.startsWith("data:") ? "eager" : "lazy"}
       src={src}
       onError={() => fail(true)}
       alt="Aircraft catch"
@@ -459,6 +461,7 @@ function Binder({
     [rarity, R] = useState(""),
     [search, Q] = useState(""),
     [air, L] = useState(""),
+    [showFilters,setShowFilters] = useState(false),
     [shelf, H] = useState("Collection"),
     [detail, D] = useState("");
   const catches = s.mine.filter(
@@ -514,13 +517,18 @@ function Binder({
           </button>
         ))}
       </div>
-      <div className="filters">
+      <div className="findPlane">
         <input
           placeholder="Find aircraft or ICAO"
           aria-label="Aircraft type"
           value={search}
           onChange={(e) => Q(e.target.value)}
         />
+        <button className="secondary" aria-expanded={showFilters} onClick={()=>setShowFilters(!showFilters)}>
+          <SlidersHorizontal /> Filters {[rarity,air,port].filter(Boolean).length || ""}
+        </button>
+      </div>
+      <div className="filters catalogFilters" hidden={!showFilters}>
         <select
           aria-label="Rarity"
           value={rarity}
@@ -583,7 +591,7 @@ function Binder({
               {c ? (
                 <Photo path={c.thumb_url} />
               ) : (
-                <Plane size={68} strokeWidth={1} fill="currentColor" />
+                <Airframe code={t.icao} />
               )}
               <span className="rarity">{t.rarity_tier}</span>
               {c && <Status c={c} />}

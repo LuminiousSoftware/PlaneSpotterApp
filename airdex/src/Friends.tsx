@@ -1,26 +1,31 @@
 import { useState } from "react";
-import { Award, Star, UserPlus } from "lucide-react";
+import { Camera, Layers, MapPin, Star, LockKeyhole, UserPlus } from "lucide-react";
 import { action, type State } from "./data";
 
 export function Badges({ s }: {s: State}) {
   const verified = s.mine.filter(c => c.status === "verified");
   const badges = [...new Set([...(s.badges ?? []), ...(s.rewards ?? []).map(r => r.title)])];
-  const milestones = [
-    ["First sighting", verified.length, 1],
-    ["Type collector", new Set(verified.map(c => c.aircraft_icao)).size, 5],
-    ["Airport explorer", new Set(verified.map(c => c.airport_icao)).size, 3],
-  ] as const;
-  return <section className="badgeShelf">
-    <strong>My badges</strong>
-    {badges.map(title => <div className="earned" key={title}><Award />{title}</div>)}
+  const [selected,select] = useState("");
+  const patches = [
+    ...badges.map(name => ({ name, Icon: Star, value: 1, goal: 1, color: "#ffc355",
+      detail: s.rewards?.find(r => r.title===name)?.description || "Awarded to your account." })),
+    {name:"First sighting",Icon:Camera,value:verified.length,goal:1,color:"#5fe3c0",detail:"Get your first aircraft photo verified."},
+    {name:"Type collector",Icon:Layers,value:new Set(verified.map(c => c.aircraft_icao)).size,goal:5,color:"#b2a1ff",detail:"Log five different verified aircraft types."},
+    {name:"Airport explorer",Icon:MapPin,value:new Set(verified.map(c => c.airport_icao)).size,goal:3,color:"#77c6ff",detail:"Log verified catches at three airports."},
+  ];
+  const chosen = patches.find(p => p.name===selected);
+  return <section className="patches">
+    <div className="row"><h2>My badges</h2><small>{patches.filter(p=>p.value>=p.goal).length} / {patches.length} earned</small></div>
     {!s.badges && s.rewards === null && <p>Badge sync failed. Tap Refresh.</p>}
-    <details>
-      <summary>Spotting milestones · {milestones.filter(([,n,t])=>n>=t).length} / 3</summary>
-      <p>Earn badges for your first verified catch, five aircraft types and three airports.</p>
-      {milestones.map(([name,n,t]) => <div className={n>=t?"earned":"locked"} key={name}>
-        <Star />{name} <small>{Math.min(n,t)} / {t}</small>
-      </div>)}
-    </details>
+    <div className="patchRow">
+      {patches.map(({name,Icon,value,goal,color})=>
+        <button key={name} onClick={()=>select(selected===name?"":name)} aria-expanded={selected===name}
+          style={{"--ink":color} as React.CSSProperties} className={value>=goal?"medal":"medal pending"}>
+          <span><Icon size={24} strokeWidth={2.2} fill={Icon===Star?"currentColor":"none"}/>{value<goal && <LockKeyhole size={14}/>}</span>
+          {name}
+        </button>)}
+    </div>
+    {chosen && <p className="patchInfo"><strong>{chosen.value>=chosen.goal?"Earned":chosen.value+" / "+chosen.goal}</strong> · {chosen.detail}</p>}
   </section>;
 }
 

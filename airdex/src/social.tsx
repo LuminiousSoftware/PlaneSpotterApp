@@ -1,7 +1,8 @@
+import { Skyline } from "./Skyline";
 import { Badges } from "./Friends";
 import {saveFile, exportID, native} from "./platform";
 import { useEffect, useState } from "react";
-import { Award, Download, RotateCcw, ShieldCheck, Users } from "lucide-react";
+import { ChevronsUp, Trophy, Target, Plane, ScanLine, CalendarDays, Download, RotateCcw, ShieldCheck, Users } from "lucide-react";
 import { action, unwrap, type State, type Player } from "./data";
 import { db } from "./client";
 import type { Paper } from "./layout";
@@ -49,48 +50,45 @@ export function Challenges({ s, reload }: { s: State; reload: () => void }) {
   }
   return (
     <>
-      <h1>Challenges & ranks</h1>
-      <div className="split">
+      <h1 className="rankTitle">Ranks</h1>
+      <div className="split rankLayout">
         <div>
-          <section className="box">
-            <span className="kicker">
-              <Award />@{s.profile.handle}
-            </span>
-            <Badges s={s} />
-            <h2>
-              {s.profile.rank_tier} · {s.profile.xp} XP
-            </h2>
-            <progress max={next || s.profile.xp || 1} value={s.profile.xp} />
-            <p>
-              {next
-                ? next - s.profile.xp + " XP to next rank"
-                : "Highest rank reached"}
-            </p>
-            <small>Cadet 0 · Observer 300 · Pilot 1,000 · Captain 2,500</small>
+          <section className="license">
+            <Skyline />
+            <div className="licenseTop">
+              <span><ChevronsUp size={19}/> SPOTTER PASS</span>
+              <h2>{s.profile.rank_tier}</h2>
+              <strong>@{s.profile.handle}</strong>
+            </div>
+            <div className="licenseBottom">
+              <div className="row">
+                <strong>{s.profile.xp.toLocaleString()} XP</strong>
+                <span>{next ? (next-s.profile.xp).toLocaleString()+" XP to "+({300:"Observer",1000:"Pilot",2500:"Captain"} as Record<number,string>)[next] : "Highest rank reached"}</span>
+              </div>
+              <progress aria-label="Rank progress" max={next || s.profile.xp || 1} value={s.profile.xp} />
+            </div>
           </section>
-          <section className="box">
+          <Badges s={s}/>
+          <section className="missions">
             <h2>Weekly challenges</h2>
             {s.weeks.length ? (
-              <p>Resets {new Date(s.weeks[0].ends_at).toUTCString()}</p>
-            ) : (
-              <p>No current challenges.</p>
-            )}
-            {s.weeks.map((w) => (
-              <div className="challenge" key={w.id}>
-                <div className="row">
-                  <strong>{w.title}</strong>
-                  <span>
-                    {w.progress} / {w.target}
-                  </span>
+              <small><CalendarDays size={14}/> Resets {new Date(s.weeks[0].ends_at).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"UTC"})} UTC</small>
+            ) : <p>No current challenges.</p>}
+            {s.weeks.map((w,index) => {
+              const Icon = [Plane,Target,ScanLine][index%3];
+              return <div className="mission" key={w.id}>
+                <span><Icon size={21}/></span>
+                <div>
+                  <div className="row"><strong>{w.title}</strong><small>{w.progress} / {w.target}</small></div>
+                  <progress aria-label={w.title} value={w.progress} max={w.target} />
                 </div>
-                <progress value={w.progress} max={w.target} />
-              </div>
-            ))}
+              </div>;
+            })}
           </section>
         </div>
         <div>
           <section className="box">
-            <h2>Leaderboard</h2>
+            <h2><Trophy size={20} className="gold"/> Leaderboard</h2>
             <select
               aria-label="Leaderboard"
               value={group}
