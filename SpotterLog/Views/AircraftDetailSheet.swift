@@ -55,6 +55,7 @@ struct AircraftDetailSheet: View {
                             .foregroundStyle(.yellow)
                     }
                     VStack(spacing: 10) {
+                        if let name = plane.desc { LabeledContent("Aircraft", value: name) }
                         LabeledContent("ICAO address", value: plane.hex.uppercased())
                         LabeledContent("Squawk", value: report?.squawk ?? "—")
                         Divider()

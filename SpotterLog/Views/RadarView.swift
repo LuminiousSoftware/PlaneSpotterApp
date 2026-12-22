@@ -1,97 +1,132 @@
-import MapKit
 import SwiftUI
-
-private extension Point {
-    var coordinate: CLLocationCoordinate2D { .init(latitude: lat, longitude: lon) }
-    var camera: MapCameraPosition {
-        .region(.init(center: coordinate, latitudinalMeters: 56000, longitudinalMeters: 56000))
-    }
-}
 
 struct RadarView: View {
     @State private var model = RadarViewModel()
-    @State private var camera = Point.malaga.camera
+    @State private var recenter = 0
+    @State private var showList = false
     @Environment(\.scenePhase) private var phase
 
     private struct Query: Equatable {
-        let center: Point
+        let area: RadarArea
         let mock, active: Bool
     }
 
     var body: some View {
         @Bindable var model = model
-        let query = Query(center: model.center, mock: model.mock, active: phase == .active)
-        Map(position: $camera, interactionModes: [.pan, .zoom]) {
-            if !model.mock, let point = model.location.point {
-                Marker("Search center", systemImage: "location.fill", coordinate: point.coordinate)
-            }
-            ForEach(model.aircraft) { plane in
-                Annotation(plane.callsign, coordinate: .init(latitude: plane.lat, longitude: plane.lon)) {
-                    Button { model.selected = plane } label: {
-                        Image(systemName: "airplane")
-                            .font(.title2.bold())
-                            .rotationEffect(.degrees((plane.heading ?? 90) - 90))
-                            .foregroundStyle(model.highlight && plane.rare ? Color.orange : Color.cyan)
-                            .shadow(color: .black, radius: 2)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+        let query = Query(area: model.area, mock: model.mock, active: phase == .active)
+        RadarMap(model: model, planes: model.aircraft, highlight: model.highlight,
+                 target: model.center, recenter: recenter)
+            .ignoresSafeArea()
+            .overlay(alignment: .top) {
+                HStack(spacing: 10) {
+                    Button { showList = true } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "airplane").foregroundStyle(.yellow)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("\(model.aircraft.count) aircraft").font(.headline.monospacedDigit())
+                                Text(model.message).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "magnifyingglass")
+                        }
+                        .padding(.horizontal, 16).frame(height: 60)
+                        .glassEffect(.regular)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(plane.callsign + " " + (plane.t ?? ""))
-                }
-                .annotationTitles(.hidden)
-            }
-        }
-        .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll))
-        .environment(\.colorScheme, .dark)
-        .safeAreaInset(edge: .top) {
-            VStack(spacing: 10) {
-                HStack {
                     Menu {
                         Button("Use my location", systemImage: "location") { model.location.locate() }
-                        Button("Málaga Airport", systemImage: "airplane") { model.location.reset() }
+                            .disabled(model.mock)
+                        Button("Málaga Airport", systemImage: "airplane") {
+                            model.location.reset()
+                            recenter += 1
+                        }
+                        Toggle("Highlight rare aircraft in pink", isOn: $model.highlight)
+                        Toggle("Demo aircraft", isOn: $model.mock)
                     } label: {
-                        Label(model.mock ? "Málaga" : model.location.status, systemImage: "location.fill")
+                        Image(systemName: "slider.horizontal.3").frame(width: 50, height: 50)
+                            .glassEffect(.regular)
                     }
-                    .disabled(model.mock)
-                    Spacer()
-                    Button("Recenter", systemImage: "scope") { camera = model.center.camera }
-                        .labelStyle(.iconOnly)
-                    Menu {
-                        Toggle("Mock data", isOn: $model.mock)
-                        Toggle("Highlight rare aircraft", isOn: $model.highlight)
-                    } label: {
-                        Label("Radar settings", systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
-                    }
+                    .accessibilityLabel("Radar settings")
                 }
-                HStack {
-                    Label("\(model.aircraft.count)", systemImage: "airplane")
-                    Text(model.message)
-                    Spacer()
-                    if let updated = model.updated { Text(updated, style: .time) }
-                }
-                .font(.caption.monospacedDigit())
-                HStack {
-                    Text("AGP · Est. RWY " + (model.runway ?? "—"))
-                        .font(.caption.monospaced().bold())
-                    Spacer()
-                    Button("Rare", systemImage: "sparkles") { model.highlight.toggle() }
-                        .tint(model.highlight ? .orange : .primary)
-                    Button("Mock") { model.mock.toggle() }
-                        .tint(model.mock ? .orange : .primary)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(.plain)
+                .padding(.horizontal)
+                .padding(.top, 6)
             }
-            .padding()
-            .glassEffect(.regular, in: .rect(cornerRadius: 28))
-            .padding(.horizontal)
+            .overlay(alignment: .bottom) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(model.mock ? "Málaga demo" : model.area.radius == 250
+                             ? "250 NM limit · Zoom in" : "\(model.area.radius) NM radius")
+                            .font(.subheadline.bold())
+                        if let runway = model.runway {
+                            Text("AGP · Est. runway \(runway)").font(.caption)
+                        } else if let date = model.updated {
+                            Text("Updated \(date, style: .relative) ago").font(.caption)
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 10).glassEffect(.regular)
+                    Spacer()
+                    Button { recenter += 1 } label: {
+                        Label(model.mock ? "Málaga" : model.location.status, systemImage: "scope")
+                            .font(.subheadline.bold()).padding(.horizontal, 14).frame(height: 46)
+                            .glassEffect(.regular)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal).padding(.bottom, 26)
+            }
+            .environment(\.colorScheme, .dark)
+            .sheet(isPresented: $showList) { AircraftList(model: model) }
+            .sheet(item: $model.selected) { AircraftDetailSheet(selection: $0, model: model) }
+            .task(id: query) {
+                guard query.active, !Task.isCancelled else { return }
+                await model.run()
+            }
+    }
+}
+
+private struct AircraftList: View {
+    let model: RadarViewModel
+    @State private var search = ""
+    @State private var chosen: Aircraft?
+    @Environment(\.dismiss) private var dismiss
+
+    private var results: [Aircraft] {
+        model.aircraft.filter {
+            search.isEmpty || [$0.callsign, $0.r ?? "", $0.t ?? "", $0.hex]
+                .contains { $0.localizedCaseInsensitiveContains(search) }
+        }.sorted { $0.callsign < $1.callsign }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(results) { plane in
+                Button { chosen = plane } label: {
+                    HStack {
+                        Image(systemName: "airplane")
+                            .foregroundStyle(model.highlight && plane.rare ? Color.pink : .yellow)
+                        VStack(alignment: .leading) {
+                            Text(plane.callsign).font(.headline)
+                            Text([plane.t, plane.r].compactMap { $0 }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing) {
+                            Text(plane.altitudeText)
+                            Text(plane.speedText).foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline.monospacedDigit())
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+            .overlay {
+                if results.isEmpty { ContentUnavailableView("No aircraft found", systemImage: "airplane") }
+            }
+            .navigationTitle("Aircraft in range")
+            .searchable(text: $search, prompt: "Callsign, registration, type or hex")
+            .toolbar { Button("Done") { dismiss() } }
+            .sheet(item: $chosen) { AircraftDetailSheet(selection: $0, model: model) }
         }
-        .sheet(item: $model.selected) { AircraftDetailSheet(selection: $0, model: model) }
-        .task(id: query) {
-            guard query.active, !Task.isCancelled else { return }
-            camera = query.center.camera
-            await model.run()
-        }
+        .preferredColorScheme(.dark)
     }
 }

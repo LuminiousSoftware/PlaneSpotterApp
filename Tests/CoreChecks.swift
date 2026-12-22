@@ -30,6 +30,17 @@ struct CoreChecks {
         precondition(reports[0].altitudeText == "850 ft" && reports[0].speedText == "0 kt")
         precondition(reports[1].altitudeText == "800 ft" && reports[1].speedText == "99 kt")
 
+        let additional = try ADSBService.decode(Data("""
+        {"aircraft":[{"hex":"3c6444","lat":4,"lon":3,"seen_pos":1},
+                     {"hex":"aaaaaa","lat":5,"lon":3},{}]}
+        """.utf8))
+        let merged = ADSBService.merge([reports, additional])
+        precondition(merged.count == 3 && merged.first?.lat == 4)
+        precondition(ADSBService.merge([additional, reports]).first?.lat == 4)
+        precondition(RadarArea(center: .malaga, cornerDistance: 1).radius == 25)
+        precondition(RadarArea(center: .malaga, cornerDistance: 150).radius > 150)
+        precondition(RadarArea(center: .malaga, cornerDistance: 800).radius == 250)
+
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let feed = FeedViewModel(storage: LocalStorageService(folder: dir))

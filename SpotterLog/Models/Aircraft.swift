@@ -18,6 +18,8 @@ struct Aircraft: Identifiable, Codable, Sendable {
     let hex: String
     let lat, lon: Double
     let flight, r, t, squawk: String?
+    let seen_pos: Double?
+    let desc: String?
     let alt_baro: Altitude?
     let alt_geom, gs, track, true_heading, baro_rate, geom_rate: Double?
     var id: String { hex.lowercased() }
@@ -94,4 +96,14 @@ extension Aircraft {
     }
 
     var speedText: String { Self.reading(gs, " kt") }
+}
+
+struct RadarArea: Equatable, Sendable {
+    let center: Point
+    let radius: Int
+
+    init(center: Point, cornerDistance: Double = 25) {
+        self.center = center
+        radius = min(250, max(25, Int(ceil(cornerDistance * 1.15))))
+    }
 }

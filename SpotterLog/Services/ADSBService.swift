@@ -11,42 +11,61 @@ actor ADSBService {
         let plane: Aircraft?
         init(from decoder: Decoder) throws { plane = try? Aircraft(from: decoder) }
     }
-    private struct Response: Decodable { let ac: [Row] }
+    private struct Response: Decodable {
+        let ac, aircraft: [Row]?
+    }
 
     static func decode(_ data: Data) throws -> [Aircraft] {
-        let rows = try JSONDecoder().decode(Response.self, from: data).ac
+        let response = try JSONDecoder().decode(Response.self, from: data)
+        guard let rows = response.ac ?? response.aircraft else { throw Failure.unavailable }
         var seen = Set<String>()
         return rows.compactMap(\.plane).filter {
             abs($0.lat) <= 90 && abs($0.lon) <= 180 && !$0.hex.isEmpty && seen.insert($0.id).inserted
         }
     }
 
-    func fetch(_ center: Point) async throws -> ([Aircraft], String) {
-        for host in ["api.airplanes.live", "api.adsb.one", "api.adsb.lol"] {
-            try Task.checkCancellation()
-            if let next = retryAfter[host], next > Date.now { continue }
-            let path = String(format: "/v2/point/%.4f/%.4f/100", locale: Locale(identifier: "en_US_POSIX"),
-                              center.lat, center.lon)
-            guard let url = URL(string: "https://\(host)\(path)") else { continue }
-            do {
-                let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse else { continue }
-                switch http.statusCode {
-                case 200: break
-                case 401, 403:
-                    retryAfter[host] = Date.now.addingTimeInterval(900)
+    static func merge(_ groups: [[Aircraft]]) -> [Aircraft] {
+        var planes = [String: Aircraft]()
+        for group in groups {
+            for plane in group {
+                if let old = planes[plane.id], (old.seen_pos ?? .infinity) <= (plane.seen_pos ?? .infinity) {
                     continue
-                case 429:
-                    let delay = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 60
-                    retryAfter[host] = Date.now.addingTimeInterval(max(delay, 60))
-                    continue
-                default: continue
                 }
-                return (try Self.decode(data), host)
-            } catch { try Task.checkCancellation() }
+                planes[plane.id] = plane
+            }
         }
-        throw Failure.unavailable
+        return planes.values.sorted { $0.id < $1.id }
+    }
+
+    private func request(_ host: String, path: String) async -> [Aircraft]? {
+        if let next = retryAfter[host], next > .now { return nil }
+        guard !Task.isCancelled, let url = URL(string: "https://\(host)\(path)") else { return nil }
+        do {
+            let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 7)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { return nil }
+            switch http.statusCode {
+            case 200: return try Self.decode(data)
+            case 401, 403: retryAfter[host] = Date.now.addingTimeInterval(900)
+            case 429:
+                let delay = http.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 60
+                retryAfter[host] = Date.now.addingTimeInterval(max(delay, 60))
+            default: break
+            }
+        } catch { return nil }
+        return nil
+    }
+
+    func fetch(_ area: RadarArea) async throws -> ([Aircraft], String) {
+        let lat = String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), area.center.lat)
+        let lon = String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), area.center.lon)
+        async let fi = request("opendata.adsb.fi", path: "/api/v2/lat/\(lat)/lon/\(lon)/dist/\(area.radius)")
+        async let lol = request("api.adsb.lol", path: "/v2/point/\(lat)/\(lon)/\(area.radius)")
+        let (first, second) = await (fi, lol)
+        try Task.checkCancellation()
+        guard first != nil || second != nil else { throw Failure.unavailable }
+        let source = first == nil ? "ADSB.lol" : second == nil ? "adsb.fi" : "adsb.fi + ADSB.lol"
+        return (Self.merge([first, second].compactMap { $0 }), source)
     }
 
     static let mock: [Aircraft] = {
