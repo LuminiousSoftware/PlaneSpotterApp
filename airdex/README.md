@@ -55,3 +55,9 @@ TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/airtest npm run test:db
 ```
 
 The database tests create role and schema fixtures in tests/local.sql. Never run these fixtures against hosted Supabase. Only supabase/migrations belongs in the live project. Sample aircraft photos from the SpotterLog repository retain their [Unsplash license](https://unsplash.com/license) and are excluded from the software license. [Jet](https://images.unsplash.com/photo-1512289984044-071903207f5e) · [Airliner](https://images.unsplash.com/photo-1529074963764-98f45c47344b) · [Runway](https://images.unsplash.com/photo-1556388158-158ea5ccacbd).
+
+## iPhone build
+
+On macOS with Xcode, Node 24 and Python 3, run `ios/build.sh` from this directory. The script creates and checks `AirDex-unsigned.ipa` for arm64 iPhones running iOS 17 or later. Sign a copy with your own provisioning profile before installing it. The app bundles the production web UI. Supabase still requires a network connection. The native share sheet handles card exports. Card QR links use `airdex://catch/<uuid>` and require the owning account and an installed app.
+
+For release testing, launch on a signed device, test the camera and library, cancel and complete a share, open a real verified card link from cold launch and while active, then reopen after backgrounding. Browser checks support `WEBKIT=1 APP_URL=http://localhost:3000 npm run test:ui` with Playwright WebKit installed and the preview running.

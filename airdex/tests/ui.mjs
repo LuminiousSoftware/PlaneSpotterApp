@@ -1,8 +1,8 @@
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { PDFDocument } from "pdf-lib";
 import fs from "node:fs/promises";
 import assert from "node:assert/strict";
-const browser = await chromium.launch({
+const browser = process.env.WEBKIT ? await webkit.launch() : await chromium.launch({
   executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
   args: ["--no-sandbox"],
 });
@@ -31,12 +31,30 @@ try {
   await p.goto(process.env.APP_URL || "http://localhost:5173/");
   await p.getByText("Welcome back").waitFor();
   await shot("login");
+  await p.route("**/auth/v1/token**", route => route.fulfill({
+    status: 400,
+    json: { message: "Invalid login credentials", code: "invalid_credentials" },
+  }));
+  await p.getByLabel("Email").fill("test@example.invalid");
+  await p.getByLabel("Password").fill("invalid-password");
+  await click("Sign in");
+  await p.getByText("Invalid login credentials").waitFor();
   await click("Explore sample");
   await shot("binder");
   await click("In review");
   await shot("pending");
   await click("Capture");
   await shot("capture");
+  const upload = p.getByLabel("Upload", { exact: true });
+  await upload.setInputFiles("public/liner.jpg");
+  await p.getByAltText("Selected aircraft").waitFor();
+  await upload.setInputFiles({
+    name: "oversized.jpg",
+    mimeType: "image/jpeg",
+    buffer: Buffer.alloc(8388609),
+  });
+  await p.getByText("Use JPEG or PNG up to 8 MB.").waitFor();
+  assert.equal(await p.getByAltText("Selected aircraft").count(), 0);
   await click("Ranks");
   await shot("ranks");
   await click("Review");
@@ -45,7 +63,7 @@ try {
   await p.getByText("Add a reason or question first.").waitFor();
   await click("Approve");
   await p.getByText("Queue clear").waitFor();
-  await click("Studio");
+  await p.evaluate(() => { location.hash = "catch/sample-1"; });
   await p.getByAltText("Card front").waitFor();
   await shot("studio");
   await click("Show back");
