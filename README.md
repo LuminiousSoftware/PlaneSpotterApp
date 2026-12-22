@@ -1,4 +1,8 @@
-# SpotterLog
+# AirDex
+
+The active mobile web app is in [airdex](airdex/README.md). Run `cd airdex && npm ci && npm run dev`. See the [Supabase audit and migration plan](airdex/MIGRATION.md).
+
+# SpotterLog · native iOS project
 
 Native iPhone app for iOS 26. Swift 6, SwiftUI, MapKit and PhotosPicker. No account or API key is needed for the local log.
 

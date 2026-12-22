@@ -1,0 +1,12 @@
+do $$begin create role anon; exception when duplicate_object then null; end$$;
+do $$begin create role authenticated; exception when duplicate_object then null; end$$;
+do $$begin create role service_role; exception when duplicate_object then null; end$$;
+create schema auth;
+create schema storage;
+create table auth.users(id uuid primary key);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+create table storage.objects(name text, bucket_id text);
+alter table storage.objects enable row level security;
+grant usage on schema auth,storage to authenticated, service_role;
+grant select,insert on storage.objects to authenticated;
