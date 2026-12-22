@@ -1,7 +1,7 @@
 type Share = { postMessage: (data: { kind: string; base64: string }) => Promise<boolean> };
 const bridge = (window as Window & { webkit?: { messageHandlers?: { airShare?: Share } } })
   .webkit?.messageHandlers?.airShare;
-export const native = location.protocol === "airapp:" && Boolean(bridge);
+export const native = location.protocol === "file:" && Boolean(bridge);
 
 export function cardLink(id: string) {
   return native ? "airdex://catch/" + id : location.origin + location.pathname + "#catch/" + id;

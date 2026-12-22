@@ -2,37 +2,13 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 
-// Only packaged assets are served. Supabase HTTPS requests retain their normal browser origin and RLS.
-static BOOL local(NSURL *url) {
-    return [url.scheme isEqualToString:@"airapp"] && [url.host isEqualToString:@"localhost"];
+static NSURL *entry(void) {
+    return [NSBundle.mainBundle URLForResource:@"index" withExtension:@"html" subdirectory:@"www"];
 }
 
-@interface Assets : NSObject <WKURLSchemeHandler>
-@end
-@implementation Assets
-- (void)webView:(WKWebView *)web startURLSchemeTask:(id<WKURLSchemeTask>)task {
-    NSURL *url = task.request.URL;
-    NSString *root = [NSBundle.mainBundle.resourcePath stringByAppendingPathComponent:@"www"];
-    NSString *name = [url.path isEqualToString:@"/"] ? @"index.html" : url.path;
-    NSString *file = [root stringByAppendingPathComponent:name].stringByStandardizingPath;
-    NSString *mime = @{@"html":@"text/html", @"js":@"text/javascript", @"css":@"text/css",
-                       @"jpg":@"image/jpeg", @"svg":@"image/svg+xml", @"woff2":@"font/woff2",
-                       @"png":@"image/png"}[file.pathExtension];
-    NSData *data = nil;
-    if (local(url) && mime && [file hasPrefix:[root stringByAppendingString:@"/"]]) {
-        data = [NSData dataWithContentsOfFile:file];
-    }
-    if (!data) {
-        [task didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorFileDoesNotExist userInfo:nil]];
-        return;
-    }
-    NSHTTPURLResponse *response = [[NSHTTPURLResponse alloc] initWithURL:url statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:@{@"Content-Type":mime, @"Access-Control-Allow-Origin":@"*"}];
-    [task didReceiveResponse:response];
-    [task didReceiveData:data];
-    [task didFinish];
+static BOOL local(NSURL *url) {
+    return url.isFileURL && [url.path isEqualToString:entry().path];
 }
-- (void)webView:(WKWebView *)web stopURLSchemeTask:(id<WKURLSchemeTask>)task {}
-@end
 
 @interface ShareHandler : NSObject <WKScriptMessageHandlerWithReply>
 @property(nonatomic,weak) UIViewController *presenter;
@@ -73,6 +49,7 @@ static BOOL local(NSURL *url) {
 @property(nonatomic,strong) WKWebView *web;
 @property(nonatomic,copy) NSString *pending;
 @property(nonatomic) BOOL ready;
+@property(nonatomic,strong) UIButton *retry;
 @end
 
 @implementation AirView
@@ -82,7 +59,7 @@ static BOOL local(NSURL *url) {
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.view.backgroundColor = [UIColor colorWithRed:0.035 green:0.075 blue:0.118 alpha:1];
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
-    [config setURLSchemeHandler:[Assets new] forURLScheme:@"airapp"];
+
     ShareHandler *share = [ShareHandler new];
     share.presenter = self;
     [config.userContentController addScriptMessageHandlerWithReply:share contentWorld:WKContentWorld.pageWorld name:@"airShare"];
@@ -100,11 +77,35 @@ static BOOL local(NSURL *url) {
         [self.web.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor],
         [self.web.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor]
     ]];
+    self.retry = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.retry setTitle:@"AirDex couldn’t open. Tap to retry." forState:UIControlStateNormal];
+    self.retry.tintColor = UIColor.systemOrangeColor;
+    [self.retry addTarget:self action:@selector(start) forControlEvents:UIControlEventTouchUpInside];
+    self.retry.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:self.retry];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.retry.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
+        [self.retry.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor]
+    ]];
     [self start];
 }
 - (void)start {
     self.ready = NO;
-    [self.web loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"airapp://localhost/"]]];
+    NSURL *url = entry();
+    self.retry.hidden = url != nil;
+    if (!url) return;
+    [self.web loadFileURL:url allowingReadAccessToURL:url];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(loadFailed) object:nil];
+    [self performSelector:@selector(loadFailed) withObject:nil afterDelay:12];
+}
+- (void)loadFailed {
+    if (!self.ready) self.retry.hidden = NO;
+}
+- (void)webView:(WKWebView *)web didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (error.code != NSURLErrorCancelled) [self loadFailed];
+}
+- (void)webView:(WKWebView *)web didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+    if (error.code != NSURLErrorCancelled) [self loadFailed];
 }
 - (void)openCard:(NSURL *)url {
     if (![url.scheme isEqualToString:@"airdex"] || ![url.host isEqualToString:@"catch"]) return;
@@ -119,6 +120,7 @@ static BOOL local(NSURL *url) {
     self.pending = nil;
 }
 - (void)webView:(WKWebView *)web didFinishNavigation:(WKNavigation *)navigation {
+    self.retry.hidden = YES;
     self.ready = YES;
     [self sendCard];
 }

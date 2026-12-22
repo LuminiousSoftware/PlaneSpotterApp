@@ -19,7 +19,7 @@ test("iOS deep link and share bridge handle PNG, PDF and cancellation", async ()
   }
   Object.assign(globalThis, {
     window: { webkit: { messageHandlers: { airShare } } },
-    location: { protocol: "airapp:" },
+    location: { protocol: "file:" },
     FileReader: Reader,
   });
   const { cardLink, saveFile } = await import("../src/platform");

@@ -91,7 +91,7 @@ export async function action(op: string, d: Record<string, unknown> = {}) {
   return unwrap(await db.rpc("airdex_action", { op, d }));
 }
 export async function signed(path: string) {
-  if (path.startsWith("/")) return path;
+  if (path.startsWith("/") || path.startsWith("data:image/jpeg;base64,")) return path;
   return unwrap(
     await db.storage.from("spotting-photos").createSignedUrl(path, 600),
   ).signedUrl;

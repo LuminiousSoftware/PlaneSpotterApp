@@ -11,7 +11,19 @@
     <title>AirDex · Plane spotting</title>
   </head>
   <body style="margin: 0; background: #09131e">
-    <div id="root"></div>
+    <div id="root">
+      <section style="padding:14vh 8vw;color:white;font:17px system-ui">
+        <h1>AirDex</h1>
+        <p id="startup">Opening your collection…</p>
+        <button onclick="location.reload()" style="background:#ffb448;color:#09131e;border:0;border-radius:12px;padding:14px 24px">Retry</button>
+      </section>
+    </div>
+    <script>
+      setTimeout(function () {
+        var message = document.getElementById("startup");
+        if (message) message.textContent = "AirDex couldn’t start. Tap Retry to reload the app.";
+      }, 6000);
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
