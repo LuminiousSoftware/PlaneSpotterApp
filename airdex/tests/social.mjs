@@ -57,7 +57,7 @@ try {
   await a.getByText("Founding Spotter",{exact:true}).waitFor();
   await a.screenshot({path:"/tmp/air-ranks105.png"});
   await tap(a,"First sighting");
-  await a.getByText(/Get your first aircraft photo verified/).waitFor();
+  await a.getByText(/Collect your first aircraft/).waitFor();
   await tap(a,"First sighting");
   await tap(b,"Ranks");
   assert.equal(await b.getByText("Founding Spotter").count(),0);

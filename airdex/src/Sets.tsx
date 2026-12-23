@@ -1,4 +1,4 @@
-import {Check,Hourglass,Plus,Trophy} from "lucide-react";
+import {Check,Plus,Trophy} from "lucide-react";
 import type {State} from "./data";
 import {Airframe} from "./Airframe";
 
@@ -15,9 +15,9 @@ const goals = [
   ["Business class", "GLF6 FA7X PC12 GLEX"],
 ];
 export function Sets({s,capture,open}:{s:State;capture:(code:string)=>void;open:(id:string)=>void}) {
-  const valid=s.mine.filter(c=>c.status==="pending_review" || c.status==="verified");
+  const valid=s.mine.filter(c=>c.status==="collected" || c.status==="verified");
   return <section className="sets">
-    <p>Fill each set with photos. Pending shots count here until reviewed. Only verified catches earn XP.</p>
+    <p>Fill each set with photos. Clear shots can unlock slots instantly. Only verified catches earn XP.</p>
     {goals.map(([title,codes],i)=>{
       const group=codes.split(" ").map(code=>({
         code, name:s.types.find(t=>t.icao===code)?.family,
@@ -31,7 +31,7 @@ export function Sets({s,capture,open}:{s:State;capture:(code:string)=>void;open:
           {group.map(({code,name,shot})=><button key={code} aria-label={name+" · "+(shot?.status??"Log a catch")} className={shot?"filled":""}
             onClick={()=>shot?open(shot.id):capture(code)}>
             <Airframe code={code}/>{code}
-            {shot ? (shot.status==="verified"?<Check/>:<Hourglass/>):<Plus/>}
+            {shot ? <Check/>:<Plus/>}
           </button>)}
         </div>
       </article>

@@ -247,7 +247,7 @@ function Evidence({c}:{c:Catch}) {
   const match=c.telemetry_candidates.length===1 ? c.telemetry_candidates[0] : undefined;
   const suggestion=match?.type===c.aircraft_icao && !c.registration && match?.registration;
   return <div className="evidence">
-    <b>{c.confidence > 0 ? "Photo model score · "+Math.round(c.confidence*100)+"%" : "No reliable photo score"}</b>
+    <b>{c.confidence > 0 ? (c.evidence_note?.startsWith("Type model") ? "Type score" : "Aircraft score")+" · "+Math.floor(c.confidence*100)+"% · Does not prove authenticity" : "No reliable photo score"}</b>
     {c.evidence_note}
     {suggestion && <small>Possible registration {suggestion} from nearby traffic. Needs confirmation.</small>}
   </div>;
@@ -489,7 +489,7 @@ function Binder({
   const verified = catches.filter((c) => c.status === "verified");
   const verifiedCount = s.mine.filter(c=>c.status==="verified").length;
   const pending = s.mine.filter((c) => c.status === "pending_review").length;
-  const spotted=new Set(s.mine.filter(c=>c.status==="pending_review" || c.status==="verified").map(c=>c.aircraft_icao));
+  const spotted=new Set(s.mine.filter(c=>c.status==="collected" || c.status==="verified").map(c=>c.aircraft_icao));
   const types = s.types.filter(
     (t) =>
       (!rarity || rarity === t.rarity_tier) &&
@@ -585,6 +585,7 @@ function Binder({
               t,
               c:
                 verified.find((c) => c.aircraft_icao === t.icao) ??
+                catches.find(c=>c.aircraft_icao===t.icao && c.status==="collected") ??
                 catches.find(
                   (c) =>
                     c.aircraft_icao === t.icao && c.status === "pending_review",
@@ -617,7 +618,7 @@ function Binder({
                 <strong>{t.icao}</strong>
                 <small>{t.family}</small>
               </div>
-              {c?.status==="verified" && <Check size={14}/>}
+              {(c?.status==="verified" || c?.status==="collected") && <Check size={14}/>}
             </div>
           </button>
         ))}
@@ -637,7 +638,7 @@ function Binder({
           <div className="row"><strong style={{color:tier[guide.rarity_tier]}}><Sparkles size={16}/> {guide.rarity_tier}</strong><button onClick={()=>inspect("")}>Close</button></div>
           <Airframe code={guide.icao}/>
           <h2>{guide.family} · {guide.icao}</h2>
-          <p>Photograph this type and get your catch verified to fill this slot.</p>
+          <p>Photograph this type to fill this slot. A clear shot can unlock it instantly.</p>
           <button className="primary" onClick={()=>capture(guide.icao)}><Camera/> Log a catch</button>
         </section>
       </div>}
@@ -662,7 +663,9 @@ function Binder({
             <p>
               {open.registration} {open.airline_icao} · {utc(open)}
             </p>
-            {open.status === "verified" ? (
+            {open.status === "collected" ? (
+              <p>Collected · Counts toward sets and badges. Competitive XP and printing require verification.</p>
+            ) : open.status === "verified" ? (
               <button className="primary" onClick={() => studio(open.id)}>
                 Open Card Studio
               </button>
@@ -674,7 +677,7 @@ function Binder({
                 · No XP or export until verified.
               </p>
             )}
-            {open.status==="pending_review" && <Evidence c={open}/>}
+            {(open.status==="pending_review" || open.status==="collected") && <Evidence c={open}/>}
             {open.status === "pending_review" && open.review_note && (
               <Answer c={open} reload={reload} />
             )}
@@ -817,18 +820,18 @@ function Capture({
   if (receipt)
     return (
       <section className="box empty">
-        {receipt.status === "verified" ? <ShieldCheck /> : <Hourglass />}
+        {receipt.status === "collected" ? <Check /> : receipt.status === "verified" ? <ShieldCheck /> : <Hourglass />}
         <h2>
           {receipt.duplicate ? "Already logged · " : ""}
           {receipt.status === "pending_review"
             ? "Queued for review"
             : receipt.status.toUpperCase()}
         </h2>
-        <p>
-          {receipt.points} XP {receipt.duplicate ? "· No extra credit" : ""}
-        </p>
+        {receipt.status === "collected" ?
+          <p>Added to your binder, sets and badges. No review needed. Competitive XP requires verification.</p> :
+          <p>{receipt.points} XP {receipt.duplicate ? "· No extra credit" : ""}</p>}
         {receipt.status === "pending_review" && <button className="secondary" onClick={reload}>Check status</button>}
-        {latest?.status==="pending_review" && <Evidence c={latest}/>}
+        {(latest?.status==="pending_review" || latest?.status==="collected") && <Evidence c={latest}/>}
         {latest?.rejection_reason && <p>{latest.rejection_reason}</p>}
         <button className="primary" onClick={finish}>
           View binder

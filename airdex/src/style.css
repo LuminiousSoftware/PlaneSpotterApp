@@ -503,7 +503,7 @@ b {
   border-radius: 9px;
   align-self: flex-start;
 }
-.verified {
+.collected, .verified {
   color: var(--mint);
 }
 .pending_review {

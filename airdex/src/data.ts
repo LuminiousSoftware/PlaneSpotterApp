@@ -34,7 +34,7 @@ export type Catch = {
   thumb_url: string;
   captured_at_utc: string;
   created_at: string;
-  status: "verified" | "pending_review" | "rejected" | "expired";
+  status: "collected" | "verified" | "pending_review" | "rejected" | "expired";
   points_awarded: number;
   confidence: number;
   telemetry_candidates: Candidate[];

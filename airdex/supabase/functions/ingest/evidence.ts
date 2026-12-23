@@ -128,6 +128,8 @@ export function evaluate(
   ai: z.infer<typeof detection> | null,
   candidates: ReturnType<typeof match>,
   now: number,
+  aircraft = 0,
+  synthetic = false,
 ) {
   const time = localTime(
     String(exif.DateTimeOriginal ?? ""),
@@ -154,10 +156,15 @@ export function evaluate(
   )
     reasons.push("Airport location unconfirmed");
   else checks.push("Airport GPS");
-  if (!ai || ai.ambiguous || ai.confidence < 0.95 || ai.type !== s.type)
-    reasons.push(!ai ? "Detector unavailable" : ai.type!==s.type ? "Photo type differs" : "Photo needs confirmation");
-  else checks.push("Photo type");
+  if (synthetic) reasons.push("AI source label found");
+  // A generic aircraft score only helps verify type when a matching tail
+  // independently links the photograph's submission to a unique live fix.
   const [m] = candidates;
+  if (!ai && aircraft >= .95 && s.registration && tail(s.registration) === tail(m?.registration))
+    checks.push("Aircraft image + supplied tail");
+  else if (!ai || ai.ambiguous || ai.confidence < 0.95 || ai.type !== s.type)
+    reasons.push(!ai ? "Exact type unconfirmed" : ai.type!==s.type ? "Photo type differs" : "Photo needs confirmation");
+  else checks.push("Photo type");
   if (
     candidates.length !== 1 ||
     m.type !== s.type ||
@@ -173,9 +180,15 @@ export function evaluate(
         "Registration differs from ADS-B" : "ADS-B identity or timing unconfirmed");
   else checks.push(m.registration ? "ADS-B "+m.registration : "ADS-B type");
   const photoScore = ai && ai.type===s.type && !ai.ambiguous ? ai.confidence : 0;
+  const conflict = ai && (ai.ambiguous || ai.type !== s.type);
+  const collect = !synthetic && !conflict && (ai ? photoScore >= .95 : aircraft >= .5);
+  const signal = synthetic ? "AI source label found · needs review" :
+    !ai ? (collect ? "Aircraft likely · type supplied by spotter" : "Aircraft unclear") : "Type model";
   return {
-    confidence: photoScore,
+    collect,
+    synthetic,
+    confidence: ai ? photoScore : aircraft,
     eligible: !reasons.length,
-    note: [checks.length+"/4 checks passed",...checks,...reasons].join(" · "),
+    note: [signal,checks.length+"/4 checks passed",...checks,...reasons.filter(r=>r!=="AI source label found")].join(" · "),
   };
 }

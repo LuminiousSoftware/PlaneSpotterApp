@@ -3,15 +3,15 @@ import { Camera, Layers, MapPin, Star, LockKeyhole, UserPlus } from "lucide-reac
 import { action, type State } from "./data";
 
 export function Badges({ s }: {s: State}) {
-  const verified = s.mine.filter(c => c.status === "verified");
+  const collected = s.mine.filter(c => c.status === "verified" || c.status === "collected");
   const badges = [...new Set([...(s.badges ?? []), ...(s.rewards ?? []).map(r => r.title)])];
   const [selected,select] = useState("");
   const patches = [
     ...badges.map(name => ({ name, Icon: Star, value: 1, goal: 1, color: "#ffc355",
       detail: s.rewards?.find(r => r.title===name)?.description || "Awarded to your account." })),
-    {name:"First sighting",Icon:Camera,value:verified.length,goal:1,color:"#5fe3c0",detail:"Get your first aircraft photo verified."},
-    {name:"Type collector",Icon:Layers,value:new Set(verified.map(c => c.aircraft_icao)).size,goal:5,color:"#b2a1ff",detail:"Log five different verified aircraft types."},
-    {name:"Airport explorer",Icon:MapPin,value:new Set(verified.map(c => c.airport_icao)).size,goal:3,color:"#77c6ff",detail:"Log verified catches at three airports."},
+    {name:"First sighting",Icon:Camera,value:collected.length,goal:1,color:"#5fe3c0",detail:"Collect your first aircraft."},
+    {name:"Type collector",Icon:Layers,value:new Set(collected.map(c => c.aircraft_icao)).size,goal:5,color:"#b2a1ff",detail:"Log five different aircraft types."},
+    {name:"Airport explorer",Icon:MapPin,value:new Set(collected.map(c => c.airport_icao)).size,goal:3,color:"#77c6ff",detail:"Collect aircraft at three airports."},
   ];
   const chosen = patches.find(p => p.name===selected);
   return <section className="patches">

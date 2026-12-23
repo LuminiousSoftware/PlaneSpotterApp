@@ -1,3 +1,4 @@
+import { aircraftScore, markedSynthetic } from "./aircraft.ts";
 import { createClient } from "@supabase/supabase-js";
 import exifr from "exifr";
 import jpeg from "jpeg-js";
@@ -91,6 +92,7 @@ function crop(raw: Uint8Array, png: boolean, orientation: number) {
   for (let i = 0; i < 72; i++)
     if (i % 9 !== 8) visual += light[i] > light[i + 1] ? "1" : "0";
   return {
+    score: aircraftScore(img, channels, orientation),
     visual,
     small: new Uint8Array(
       jpeg.encode({ data: pixels, width: n, height: n }, 86).data,
@@ -183,7 +185,7 @@ Deno.serve(
       .single();
     if (!a) return reply({ error: "Unknown airport" }, 400);
     const frames = shortlist(input.type, await candidates(a, Date.parse(input.captured)));
-    const evidence = evaluate(input, a, exif, ai, frames, Date.now());
+    const evidence = evaluate(input, a, exif, ai, frames, Date.now(), thumb.score, markedSynthetic(raw));
     const id = crypto.randomUUID(),
       base = user.id + "/" + id,
       photo = base + (file.type === "image/jpeg" ? ".jpg" : ".png"),

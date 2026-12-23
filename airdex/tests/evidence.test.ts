@@ -116,3 +116,27 @@ test("matching considers the full feed, duplicate fixes, conflicting and unident
   assert(!noAI.eligible);
   assert.equal(evaluate(s,a,exif,{...ai,type:"A320"},fixes,now).confidence,0);
 });
+
+import { aircraftScore, markedSynthetic } from "../supabase/functions/ingest/aircraft.ts";
+test("Untrusted photos can fill sets without bypassing competitive checks",()=>{
+  const entry={...s,registration:"EC-ABC"};
+  const live=match(a,now,{now,ac:[{...frame,r:"ECABC"}]});
+  const personal=evaluate(entry,a,{},null,[],now,.8);
+  assert(personal.collect && !personal.eligible);
+  assert(!evaluate(entry,a,{},null,[],now,.1).collect);
+  assert(!evaluate(entry,a,exif,null,live,now,.8).eligible);
+  assert(evaluate(entry,a,exif,null,live,now,.98).eligible);
+  assert(!evaluate(s,a,exif,null,live,now,.98).eligible);
+  assert(!evaluate({...entry,registration:"ECDEF"},a,exif,null,live,now,.98).eligible);
+  const AI=evaluate(entry,a,exif,ai,live,now,.99,true);
+  assert(!AI.eligible && !AI.collect);
+  assert(!submission.safeParse({...s,collect:true}).success);
+  assert(!submission.safeParse({...s,synthetic:false}).success);
+  assert(!evaluate(s,a,exif,{...ai,type:"A320"},live,now,.99).collect);
+});
+test("Flat images and provenance label boundaries",()=>{
+  assert.equal(aircraftScore({width:256,height:256,data:new Uint8Array(256*256*3)},3,1),0);
+  const sample=new TextEncoder().encode(" ".repeat(65520)+"http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia");
+  assert(markedSynthetic(sample));
+  assert(!markedSynthetic(new TextEncoder().encode("c2pa.created camera")));
+});

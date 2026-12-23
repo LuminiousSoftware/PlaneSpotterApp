@@ -9,15 +9,16 @@ try {
   const user = {id: "00000000-0000-4000-8000-000000000001", handle: "fixture", xp: 0, rank_tier: "Cadet"};
   let rewards = [];
   let catches = [];
+  const status=process.env.TEST_COLLECT ? "collected" : "pending_review";
   const airport = {icao:"LEMG",iata:"AGP",name:"Málaga",tz_iana:"Europe/Madrid"};
   const plane = {icao:"A320",family:"Airbus A320",rarity_tier:"Common"};
 
   await page.route("https://**/*", route => {
     const path = new URL(route.request().url()).pathname;
     if(path.endsWith("/ingest")) {
-      catches = [{id:"crop",user_id:user.id,status:"pending_review",aircraft_icao:"A320",
+      catches = [{id:"crop",user_id:user.id,status,aircraft_icao:"A320",
         airport_icao:"LEMG",telemetry_candidates:[],confidence:0,evidence_note:"Detector unavailable", points_awarded:0,thumb_url:"/test.jpg",created_at:new Date().toISOString()}];
-      return route.fulfill({json:{id:"crop",status:"pending_review",points:0}});
+      return route.fulfill({json:{id:"crop",status,points:0}});
     }
     const json = path.endsWith("/token")
       ? {access_token:"test-only",refresh_token:"fixture",expires_in:3600,token_type:"bearer",user}
@@ -52,6 +53,15 @@ try {
   assert.equal(await page.locator('input[name="hex"]').count(),0);
   await page.getByLabel("Upload",{exact:true}).setInputFiles("public/liner.jpg");
   await page.getByText("Submit catch").click();
+  if(status==="collected"){
+    await page.getByRole("heading",{name:"COLLECTED"}).waitFor();
+    assert.equal(await page.getByText("Check status").count(),0);
+    await page.getByText("View binder").click();
+    await page.locator(".tile .collected").waitFor();
+    await page.locator(".tile .collected").click();
+    await page.getByText(/Counts toward sets and badges/).waitFor();
+    console.log("PASS automatic personal collection and detail");
+  } else {
   await page.getByText("Queued for review").waitFor();
   await page.locator('button[title="Refresh"]:enabled').waitFor();
   catches[0].status = "verified";
@@ -62,6 +72,7 @@ try {
   await page.locator(".tile .verified").waitFor();
   assert.equal(await page.locator(".tile .verified").innerText(),"+50 XP");
   console.log("PASS slot preselection, upload without hex, status refresh and verified binder");
+  }
 } finally {
   await browser.close();
 }
