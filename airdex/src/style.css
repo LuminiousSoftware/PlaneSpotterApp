@@ -994,3 +994,60 @@ nav {color:#94abc1}
 @media(max-width:359px){.findPlane .secondary {padding:7px}.findPlane input {padding:0 7px}.shell .hero {padding:18px}}
 .capture .drop {width:100%;max-width:100%;min-width:0;min-height:188px;padding:8px;gap:12px}
 .capture .row label {position:relative;overflow:hidden} input[type=file]{padding:0;clip-path:inset(50%);border:0}
+
+/* Pocket collection */
+.dexTop {display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:14px 16px;border:1px solid #437a8d;border-radius:20px;background:repeating-linear-gradient(125deg,#ffffff06 0 2px,transparent 2px 12px),linear-gradient(112deg,#085564,#193951 70%);box-shadow:inset 0 1px #ffffff20,0 4px #041019}
+.shell main .dexTop h1 {font-size:26px;margin:0 0 4px}
+.dexTop span {font-size:12px;color:#d0eaed}
+.dexTop b {color:#81ffdc}
+.dexTop progress {grid-column:1/-1;height:6px;display:block;background:#082636}
+.dexTop progress::-webkit-progress-value {background:#63f7ce}
+.dexTop button {min-height:42px;padding:8px 12px;gap:4px;font-size:13px;border-radius:24px;box-shadow:0 3px #ab5a22,inset 0 2px #fff3bd}
+.packStrip .founding {margin:10px 0;padding:9px 12px;display:grid;grid-template-columns:auto 1fr;align-items:center;border-radius:14px;gap:6px}
+.packStrip .founding .kicker {letter-spacing:0;font-size:12px;gap:4px}
+.packStrip .founding summary {padding:0;justify-content:flex-end;gap:6px;font-size:11px}
+.packStrip .founding:has(details[open]) {display:block}
+.packStrip .founding details[open] summary {justify-content:space-between}
+.packStrip .founding p {margin:8px 0}
+.dexTabs {display:flex;align-items:stretch;gap:2px;margin:12px 0 8px;padding:3px;border:1px solid #293e56;border-radius:14px;background:#07101d}
+.dexTabs button {flex:1;justify-content:center;white-space:nowrap;gap:4px;font-size:12px;min-height:37px;border:0;border-radius:11px;padding:6px 3px}
+.dexTabs .on {background:#25455e;color:#a9fff1;box-shadow:inset 0 1px #5c8699}
+.findPlane {position:relative;margin:0 0 12px}
+.findPlane>svg {position:absolute;left:11px;top:13px;color:#96aec6}
+.findPlane input {height:42px;padding-left:34px;background:#122335}
+.findPlane .secondary {min-height:42px;font-size:13px}
+.dexGrid {grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
+.dexGrid .tile {opacity:1;border:2px solid color-mix(in srgb,var(--rarity) 63%,#293953);border-radius:16px;box-shadow:0 4px #040d19,inset 0 1px #fff4;position:relative}
+.dexGrid .art {aspect-ratio:1.28;border:0}
+.dexGrid .tile.unseen .art {background:radial-gradient(circle,#ffffff14 30%,transparent 31% 37%,#ffffff22 38% 39%,transparent 40%),repeating-linear-gradient(125deg,#ffffff06 0 4px,transparent 4px 11px),linear-gradient(160deg,color-mix(in srgb,var(--rarity) 44%,#162639),#11243b)}
+.dexGrid .tile.unseen .art>svg {color:color-mix(in srgb,var(--rarity) 50%,white);width:84%;height:84%;filter:drop-shadow(1px 3px #102437aa);margin:7% 0 0}
+.dexGrid .tilebase {padding:6px 7px;background:#122136;color:#f6fafc;gap:0;display:flex}
+.dexGrid .tilebase div {min-width:0}
+.dexGrid .tilebase strong {font-size:16px;letter-spacing:.01em}
+.dexGrid .tilebase small {font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c3d2e6}
+.dexGrid .tilebase>svg {display:block;position:absolute;right:5px;bottom:22px;border-radius:50%;background:#7dffd0;color:#092332;padding:1px;stroke-width:3}
+.dexGrid .dexIndex,.dexGrid .dexStars {position:absolute;top:4px;font:700 10px var(--head);border-radius:7px;background:#081729ca;padding:2px 4px;color:#e5f5ff}
+.dexGrid .dexIndex {left:4px}
+.dexGrid .dexStars {right:4px;color:var(--rarity);font-size:9px}
+.dexGrid .art .pill {top:auto;bottom:3px;right:4px;font-size:9px;padding:3px 6px}
+.fieldGuide>svg {width:140px;margin:auto;color:var(--mint)}
+.rankSwitch {display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 12px}
+.shell .rankSwitch h1,.rankSwitch .tabs {margin:0}
+.rankSwitch .tabs {width:65%;max-width:290px}
+@media(min-width:761px){.rankSwitch .tabs {display:none}}
+@media(max-width:760px){
+  .rankLayout[data-panel="Pass"] .missions,.rankLayout[data-panel="Weekly"] .license,.rankLayout[data-panel="Weekly"] .patches,.rankLayout:not([data-panel="Board"])>div:last-child,.rankLayout[data-panel="Board"]>div:first-child {display:none}
+  .rankLayout .missions {margin:0}
+  .dexGrid {grid-template-columns:repeat(3,minmax(0,1fr));gap:11px 8px}
+  .shell main {padding-inline:3.5%}
+  header {height:59px}
+  .capture .box {gap:11px;padding:13px}
+  .capture .drop {min-height:134px;aspect-ratio:2.4}
+  .capture .drop svg {height:35px}
+  .capture .row label {min-height:42px;padding:10px}
+  .capture .filters {grid-template-columns:1fr 1fr}
+  .capture {gap:12px}
+  .capture label {gap:4px}
+  .capture select,.capture input:not([type=file]) {height:41px}
+}
+@media(max-width:360px){.dexGrid .tilebase small {font-size:9px}.dexGrid .tilebase strong {font-size:14px}.dexGrid .art {aspect-ratio:1.14}.dexTop {padding:12px}.dexTop button {padding:6px 9px}.packStrip .founding .kicker {font-size:10px}.dexTabs button {font-size:11px}}

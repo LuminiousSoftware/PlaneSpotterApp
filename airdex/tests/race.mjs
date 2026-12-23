@@ -105,7 +105,7 @@ try {
       owner + "/" + id + "/test.png",
     ]),
   );
-  const vote = { id, decision: "verified", hex: "abcd12" };
+  const vote = { id, decision: "verified" };
   await assert.rejects(action(owner, "review", vote), /Self-review/);
   await action(r1, "review", { id, decision: "info", reason: "check tail" });
   await as(owner, "select public.airdex_reply($1,'tail confirmed')", [id]);
@@ -117,6 +117,7 @@ try {
     [r1, r2].map((r) => action(r, "review", vote)),
   );
   assert.equal(results.filter((x) => x.status === "fulfilled").length, 1);
+  assert.equal((await as(owner, "select icao_hex from catches where id=$1",[id]))[0].icao_hex,null);
   assert.match(
     results.find((x) => x.status === "rejected").reason.message,
     /already decided/,

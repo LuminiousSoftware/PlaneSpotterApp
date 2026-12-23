@@ -9,13 +9,14 @@ import {
   Trophy,
   Layers,
   SlidersHorizontal,
+  Search,
+  Sparkles,
   ScanLine,
   LogOut,
   Plane,
   ArrowRight,
   MapPin,
   Plus,
-  ChevronRight,
   RefreshCw,
   ShieldCheck,
   Check,
@@ -256,6 +257,7 @@ function App() {
     [busy, wait] = useState(false),
     [err, say] = useState(""),
     [rev, refresh] = useState(0),
+    [preset, setPreset] = useState(""),
     [selected, select] = useState("");
   const reload = () => refresh((n) => n + 1);
   useEffect(() => {
@@ -287,12 +289,13 @@ function App() {
       ok = false;
     };
   }, [id, rev]);
+  const awaitingDecision = s?.mine.some(c => c.status === "pending_review");
   useEffect(() => {
     if (!s || s.id === "sample") return;
     const tick = () => {
       if (!document.hidden) reload();
     };
-    const job = setInterval(tick, 60000);
+    const job = setInterval(tick, awaitingDecision ? 15000 : 60000);
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
     return () => {
@@ -300,7 +303,7 @@ function App() {
       document.removeEventListener("visibilitychange", tick);
       window.removeEventListener("focus", tick);
     };
-  }, [s?.id]);
+  }, [s?.id, awaitingDecision]);
   useEffect(() => {
     function openCard() {
       if (!s || !location.hash.startsWith("#catch/")) return;
@@ -351,6 +354,7 @@ function App() {
     );
   const preview = s.id === "sample";
   function change(i: number) {
+    if(i!==1) setPreset("");
     go(i);
     window.scrollTo(0, 0);
   }
@@ -406,7 +410,7 @@ function App() {
         </header>
         {preview && (
           <div className="notice">
-            Demo · Fictional catches and local previews only.
+            Sample binder · Demo only
             <button onClick={exit}>
               Sign in <ArrowRight />
             </button>
@@ -422,11 +426,11 @@ function App() {
           <Binder
             reload={reload}
             s={s}
-            capture={() => change(1)}
+            capture={(code = "") => {setPreset(code);change(1)}}
             studio={studio}
           />
         ) : page === 1 ? (
-          <Capture s={s} reload={reload} finish={() => change(0)} />
+          <Capture preset={preset} s={s} reload={reload} finish={() => change(0)} />
         ) : page === 2 ? (
           <Challenges s={s} reload={reload} />
         ) : page === 3 ? (
@@ -454,13 +458,14 @@ function Binder({
 }: {
   reload: () => void;
   s: State;
-  capture: () => void;
+  capture: (code?:string) => void;
   studio: (id: string) => void;
 }) {
   const [port, P] = useState(""),
     [rarity, R] = useState(""),
     [search, Q] = useState(""),
     [air, L] = useState(""),
+    [unseen,inspect] = useState(""),
     [showFilters,setShowFilters] = useState(false),
     [shelf, H] = useState("Collection"),
     [detail, D] = useState("");
@@ -481,31 +486,24 @@ function Binder({
       types.some((t) => t.icao === c.aircraft_icao) &&
       (shelf === "All catches" || c.status === "pending_review"),
   );
+  const guide = s.types.find(t => t.icao===unseen);
   const open = s.mine.find((c) => c.id === detail);
   return (
     <>
-      <section className="hero">
-        <span className="kicker">
-          <i /> {port || "WORLDWIDE"} COLLECTION
-        </span>
-        <h1>My binder</h1>
-        <div className="stats">
-          <strong>
-            {completion}
-            <small> / {s.types.length} types</small>
-          </strong>
-          <span>{verified.length} verified</span>
+      <section className="dexTop">
+        <div>
+          <h1>My binder</h1>
+          <span><b>{completion} / {s.types.length}</b> types · {verified.length} verified</span>
         </div>
-        <progress value={completion} max={s.types.length} />
-        <button className="primary" onClick={capture}>
-          <Plus />
-          Log a catch
-        </button>
+        <button className="primary" onClick={()=>capture()}><Plus/> Log a catch</button>
+        <progress aria-label="Collected types" value={completion} max={s.types.length || 1}/>
       </section>
+      <div className="packStrip">
       {s.rewards === null
         ? <p role="status">Rewards unavailable. Tap Refresh to try again.</p>
         : s.rewards.map(pack => <RewardPack key={pack.id} pack={pack} />)}
-      <div className="tabs">
+      </div>
+      <div className="tabs dexTabs">
         {["Collection", "In review", "All catches"].map((title) => (
           <button
             key={title}
@@ -517,9 +515,9 @@ function Binder({
           </button>
         ))}
       </div>
-      <div className="findPlane">
+      <div className="findPlane"><Search size={16}/>
         <input
-          placeholder="Find aircraft or ICAO"
+          placeholder="Find aircraft"
           aria-label="Aircraft type"
           value={search}
           onChange={(e) => Q(e.target.value)}
@@ -564,7 +562,7 @@ function Binder({
           ))}
         </select>
       </div>
-      <div className="grid">
+      <div className="grid dexGrid">
         {(shelf === "Collection"
           ? types.map((t) => ({
               t,
@@ -582,8 +580,8 @@ function Binder({
         ).map(({ t, c }) => (
           <button
             key={c?.id || t.icao}
-            disabled={!c}
-            onClick={() => c && D(c.id)}
+            aria-label={t.family+" · "+t.rarity_tier+" · "+(c?.status.replace("_"," ")||"Unseen")}
+            onClick={() => c ? D(c.id) : inspect(t.icao)}
             className={"tile " + (!c ? "unseen" : "")}
             style={{ "--rarity": tier[t.rarity_tier] } as React.CSSProperties}
           >
@@ -593,7 +591,8 @@ function Binder({
               ) : (
                 <Airframe code={t.icao} />
               )}
-              <span className="rarity">{t.rarity_tier}</span>
+              <span className="dexIndex">#{String(s.types.indexOf(t)+1).padStart(3,"0")}</span>
+              <span className="dexStars" title={t.rarity_tier}>{"◆".repeat(Object.keys(tier).indexOf(t.rarity_tier)+1)}</span>
               {c && <Status c={c} />}
             </div>
             <div className="tilebase">
@@ -601,7 +600,7 @@ function Binder({
                 <strong>{t.icao}</strong>
                 <small>{t.family}</small>
               </div>
-              {c ? <ChevronRight /> : <small>Unseen</small>}
+              {c?.status==="verified" && <Check size={14}/>}
             </div>
           </button>
         ))}
@@ -615,6 +614,15 @@ function Binder({
           <p>Change your filters or add a new sighting.</p>
         </section>
       )}
+      {guide && <div className="backdrop" onClick={()=>inspect("")}>
+        <section className="box modal fieldGuide" role="dialog" aria-label="Aircraft guide" onClick={e=>e.stopPropagation()}>
+          <div className="row"><strong style={{color:tier[guide.rarity_tier]}}><Sparkles size={16}/> {guide.rarity_tier}</strong><button onClick={()=>inspect("")}>Close</button></div>
+          <Airframe code={guide.icao}/>
+          <h2>{guide.family} · {guide.icao}</h2>
+          <p>Photograph this type and get your catch verified to fill this slot.</p>
+          <button className="primary" onClick={()=>capture(guide.icao)}><Camera/> Log a catch</button>
+        </section>
+      </div>}
       {open && (
         <div className="backdrop" onClick={() => D("")}>
           <section
@@ -658,12 +666,14 @@ function Binder({
   );
 }
 function Capture({
+  preset,
   s,
   reload,
   finish,
 }: {
   s: State;
   reload: () => void;
+  preset: string;
   finish: () => void;
 }) {
   const [port, P] = useState(localStorage.getItem("airdex.airport") || "LEMG"),
@@ -671,7 +681,8 @@ function Capture({
     [url, U] = useState(""),
     [msg, say] = useState(""),
     [busy, wait] = useState(false),
-    [receipt, done] = useState<{
+    [initialReceipt, done] = useState<{
+      id: string;
       status: string;
       points: number;
       duplicate: boolean;
@@ -727,11 +738,10 @@ function Capture({
         type: f.get("type"),
         registration: String(f.get("reg")).trim().toUpperCase() || undefined,
         airline: String(f.get("airline")).trim().toUpperCase() || undefined,
-        hex: String(f.get("hex")).trim().toLowerCase() || undefined,
       });
       if (!metadata.success)
         throw Error(
-          "Check your aircraft codes. Use a three-letter airline and six hex digits, or leave them blank.",
+          "Check the registration and three-letter airline code, or leave them blank.",
         );
       const body = new FormData();
       body.append("metadata", JSON.stringify(metadata.data));
@@ -749,6 +759,10 @@ function Capture({
       wait(false);
     }
   }
+  const latest = s.mine.find(c => c.id === initialReceipt?.id);
+  const receipt = initialReceipt && latest
+    ? {...initialReceipt, status: latest.status, points: latest.points_awarded}
+    : initialReceipt;
   if (receipt)
     return (
       <section className="box empty">
@@ -762,6 +776,8 @@ function Capture({
         <p>
           {receipt.points} XP {receipt.duplicate ? "· No extra credit" : ""}
         </p>
+        {receipt.status === "pending_review" && <button className="secondary" onClick={reload}>Check status</button>}
+        {latest?.rejection_reason && <p>{latest.rejection_reason}</p>}
         <button className="primary" onClick={finish}>
           View binder
         </button>
@@ -821,7 +837,7 @@ function Capture({
         <section className="box">
           <label>
             Aircraft type
-            <select name="type" required defaultValue="">
+            <select name="type" required defaultValue={preset}>
               <option disabled value="">
                 Select type
               </option>
@@ -865,10 +881,6 @@ function Capture({
             <label>
               Airline ICAO
               <input name="airline" placeholder="IBE" />
-            </label>
-            <label>
-              Hex
-              <input name="hex" placeholder="341001" />
             </label>
           </div>
           <p>
@@ -950,9 +962,8 @@ function Review({
 }
 function ReviewItem({ s, c, done }: { s: State; c: Catch; done: () => void }) {
   const a = s.airports.find((a) => a.icao === c.airport_icao)!;
-  const [pick, choose] = useState(0),
+  const [pick, choose] = useState(-1),
     [type, T] = useState(""),
-    [hex, H] = useState(""),
     [reason, R] = useState(""),
     [err, say] = useState(""),
     [busy, wait] = useState(false);
@@ -960,11 +971,6 @@ function ReviewItem({ s, c, done }: { s: State; c: Catch; done: () => void }) {
   async function decide(decision: string) {
     if (decision !== "verified" && !reason.trim())
       return say("Add a reason or question first.");
-    if (
-      decision === "verified" &&
-      !/^[0-9a-f]{6}$/i.test(hex || m?.hex || c.icao_hex || "")
-    )
-      return say("Confirm a six-digit aircraft hex first.");
     wait(true);
     say("");
     try {
@@ -972,13 +978,12 @@ function ReviewItem({ s, c, done }: { s: State; c: Catch; done: () => void }) {
         await action("review", {
           decision,
           id: c.id,
-          candidate: hex && hex.toLowerCase() !== m?.hex ? undefined : m?.id,
+          candidate: m?.id,
           type:
             type ||
             (s.types.some((t) => t.icao === m?.type)
               ? m?.type
               : c.aircraft_icao),
-          hex: hex || m?.hex || c.icao_hex,
           reason,
         });
       done();
@@ -999,7 +1004,6 @@ function ReviewItem({ s, c, done }: { s: State; c: Catch; done: () => void }) {
         </h2>
         <p>
           Submitted · {c.registration || "No tail number"} {c.airline_icao}{" "}
-          {c.icao_hex}
           <br />
           {utc(c)}
           <br />
@@ -1017,26 +1021,26 @@ function ReviewItem({ s, c, done }: { s: State; c: Catch; done: () => void }) {
       </div>
       <div>
         <h3>ADS-B matches</h3>
-        {!m && (
+        {!c.telemetry_candidates.length && (
           <p>
             No matching frame. Confirm manually only with adequate evidence.
           </p>
         )}
+        {!!c.telemetry_candidates.length && <button className={"choice " + (pick===-1?"on":"")} onClick={()=>{choose(-1);T("")}}>Use submitted details</button>}
         {c.telemetry_candidates.map((x, i) => (
           <button
             className={"choice " + (i === pick ? "on" : "")}
             key={x.id}
             onClick={() => {
               choose(i);
-              H("");
               T("");
             }}
           >
             <strong>
-              {x.callsign || x.hex} · {x.type || "Unknown"}
+              {x.callsign || "Flight"} · {x.type || "Unknown"}
             </strong>
             <small>
-              {x.registration} {x.hex} · {x.km} km · {x.delta > 0 ? "+" : ""}
+              {x.registration || "No registration"} · {x.km} km · {x.delta > 0 ? "+" : ""}
               {x.delta}s
             </small>
           </button>
@@ -1057,14 +1061,6 @@ function ReviewItem({ s, c, done }: { s: State; c: Catch; done: () => void }) {
                 <option key={t.icao}>{t.icao}</option>
               ))}
             </select>
-          </label>
-          <label>
-            Hex override
-            <input
-              value={hex}
-              placeholder={m?.hex || c.icao_hex || "Required"}
-              onChange={(e) => H(e.target.value)}
-            />
           </label>
         </div>
         <label>

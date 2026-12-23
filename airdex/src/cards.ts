@@ -58,7 +58,7 @@ export async function card(s: State, c: Catch, back: boolean) {
     text(t.icao + "    /    " + a.icao, 212, 68);
     [
       c.registration || "Registration unavailable",
-      "HEX   " + (c.icao_hex || "—"),
+      "Airline   " + (c.airline_icao || "Unknown"),
       a.name,
       utc(c),
       local(c, a),

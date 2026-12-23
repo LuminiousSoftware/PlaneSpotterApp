@@ -8,6 +8,7 @@ import { db } from "./client";
 import type { Paper } from "./layout";
 
 export function Challenges({ s, reload }: { s: State; reload: () => void }) {
+  const [panel,setPanel] = useState("Pass");
   const [group, G] = useState(""),
     [board, B] = useState<Player[]>(),
     [msg, M] = useState(""),
@@ -50,8 +51,12 @@ export function Challenges({ s, reload }: { s: State; reload: () => void }) {
   }
   return (
     <>
-      <h1 className="rankTitle">Ranks</h1>
-      <div className="split rankLayout">
+      <div className="rankSwitch">
+        <h1 className="rankTitle">Ranks</h1>
+        <div className="tabs dexTabs">{["Pass","Weekly","Board"].map(name=>
+          <button key={name} className={panel===name?"on":""} onClick={()=>setPanel(name)}>{name}</button>)}</div>
+      </div>
+      <div className="split rankLayout" data-panel={panel}>
         <div>
           <section className="license">
             <Skyline />
