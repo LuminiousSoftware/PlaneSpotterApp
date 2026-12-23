@@ -5,6 +5,7 @@ import { decode } from "fast-png";
 import {
   submission,
   match,
+  shortlist,
   evaluate,
   detection,
   type Port,
@@ -45,12 +46,7 @@ async function candidates(a: Port, stamp: number) {
       }
     }),
   );
-  const fixes = frames
-    .flat()
-    .sort((x, y) => Math.abs(x.delta) - Math.abs(y.delta));
-  return fixes
-    .filter((f, i) => fixes.findIndex((x) => x.hex === f.hex) === i)
-    .slice(0, 3);
+  return frames.flat();
 }
 function crop(raw: Uint8Array, png: boolean, orientation: number) {
   if (png) {
@@ -186,7 +182,7 @@ Deno.serve(
       .eq("icao", input.airport)
       .single();
     if (!a) return reply({ error: "Unknown airport" }, 400);
-    const frames = await candidates(a, Date.parse(input.captured));
+    const frames = shortlist(input.type, await candidates(a, Date.parse(input.captured)));
     const evidence = evaluate(input, a, exif, ai, frames, Date.now());
     const id = crypto.randomUUID(),
       base = user.id + "/" + id,

@@ -16,7 +16,7 @@ try {
     const path = new URL(route.request().url()).pathname;
     if(path.endsWith("/ingest")) {
       catches = [{id:"crop",user_id:user.id,status:"pending_review",aircraft_icao:"A320",
-        airport_icao:"LEMG", points_awarded:0,thumb_url:"/test.jpg",created_at:new Date().toISOString()}];
+        airport_icao:"LEMG",telemetry_candidates:[],confidence:0,evidence_note:"Detector unavailable", points_awarded:0,thumb_url:"/test.jpg",created_at:new Date().toISOString()}];
       return route.fulfill({json:{id:"crop",status:"pending_review",points:0}});
     }
     const json = path.endsWith("/token")

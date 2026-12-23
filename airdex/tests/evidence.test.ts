@@ -99,3 +99,20 @@ for (const paper of ["A4", "LETTER"] as const)
         assert(x + w <= t.x + 1e-6 || y >= t.y + h - 1e-6);
     });
   });
+
+import {shortlist} from "../supabase/functions/ingest/evidence.ts";
+test("matching considers the full feed, duplicate fixes, conflicting and unidentified traffic",()=>{
+  const nearby = Array.from({length:6},(_,i)=>({...candidates[0],hex:"00000"+i,type:"A320"}));
+  const one = {...candidates[0],registration:"EC-ABC"};
+  const fixes = shortlist(s.type,[...nearby,one,one]);
+  assert.equal(fixes.length,1);
+  assert(evaluate({...s,registration:"ECABC"},a,exif,ai,fixes,now).eligible);
+  assert(!evaluate({...s,registration:"EC-XYZ"},a,exif,ai,fixes,now).eligible);
+  for (const other of [{...one,registration:"EC-XYZ"},{...one,hex:"bbb111",type:undefined},{...one,hex:"eee111"}]){
+    assert(!evaluate(s,a,exif,ai,shortlist(s.type,[one,other]),now).eligible);
+  }
+  const noAI=evaluate(s,a,exif,null,fixes,now);
+  assert.match(noAI.note,/3\/4 checks passed/);
+  assert(!noAI.eligible);
+  assert.equal(evaluate(s,a,exif,{...ai,type:"A320"},fixes,now).confidence,0);
+});

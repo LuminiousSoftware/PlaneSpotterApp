@@ -1,3 +1,4 @@
+#import <Vision/Vision.h>
 #include <string.h>
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
@@ -9,6 +10,43 @@ static NSURL *entry(void) {
 static BOOL local(NSURL *url) {
     return url.isFileURL && [url.path isEqualToString:entry().path];
 }
+
+@interface TailReader : NSObject <WKScriptMessageHandlerWithReply>
+@property(nonatomic) BOOL reading;
+@end
+@implementation TailReader
+- (void)userContentController:(WKUserContentController *)controller
+      didReceiveScriptMessage:(WKScriptMessage *)message replyHandler:(void (^)(id, NSString *))reply {
+    if (!message.frameInfo.mainFrame || !local(message.webView.URL) || self.reading ||
+        ![message.body isKindOfClass:NSString.class] || [message.body length] > 12000000) {
+        reply(nil, @"Scan unavailable"); return;
+    }
+    self.reading = YES;
+    NSString *encoded = message.body;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      @autoreleasepool {
+        NSData *bytes = [[NSData alloc] initWithBase64EncodedString:encoded options:0];
+        NSMutableArray *lines = [NSMutableArray array];
+        VNRecognizeTextRequest *request = [VNRecognizeTextRequest new];
+        request.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
+        request.usesLanguageCorrection = NO;
+        request.minimumTextHeight = 0.008;
+        request.recognitionLanguages = @[@"en-US"];
+        VNImageRequestHandler *handler = bytes.length ? [[VNImageRequestHandler alloc] initWithData:bytes options:@{}] : nil;
+        BOOL ok = [handler performRequests:@[request] error:nil];
+        for (VNRecognizedTextObservation *obs in request.results) {
+            VNRecognizedText *line = [obs topCandidates:1].firstObject;
+            if (line && line.confidence >= 0.65 && line.string.length < 100)
+                [lines addObject:line.string];
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.reading = NO;
+            reply(ok ? lines : nil, ok ? nil : @"Unable to read text");
+        });
+      }
+    });
+}
+@end
 
 @interface ShareHandler : NSObject <WKScriptMessageHandlerWithReply>
 @property(nonatomic,weak) UIViewController *presenter;
@@ -60,6 +98,7 @@ static BOOL local(NSURL *url) {
     self.view.backgroundColor = [UIColor colorWithRed:0.035 green:0.075 blue:0.118 alpha:1];
     WKWebViewConfiguration *config = [WKWebViewConfiguration new];
 
+    [config.userContentController addScriptMessageHandlerWithReply:[TailReader new] contentWorld:WKContentWorld.pageWorld name:@"airTail"];
     ShareHandler *share = [ShareHandler new];
     share.presenter = self;
     [config.userContentController addScriptMessageHandlerWithReply:share contentWorld:WKContentWorld.pageWorld name:@"airShare"];

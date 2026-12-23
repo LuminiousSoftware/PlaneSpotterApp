@@ -1,3 +1,7 @@
+import { Sets } from "./Sets";
+import { School } from "./School";
+import exifr from "exifr";
+import { scanPhoto, tailReader } from "./registration";
 import { Airframe } from "./Airframe";
 import { Friends } from "./Friends";
 import { RewardPack } from "./Rewards";
@@ -239,6 +243,15 @@ export function Photo({ path }: { path: string }) {
     <span>Loading…</span>
   );
 }
+function Evidence({c}:{c:Catch}) {
+  const match=c.telemetry_candidates.length===1 ? c.telemetry_candidates[0] : undefined;
+  const suggestion=match?.type===c.aircraft_icao && !c.registration && match?.registration;
+  return <div className="evidence">
+    <b>{c.confidence > 0 ? "Photo model score · "+Math.round(c.confidence*100)+"%" : "No reliable photo score"}</b>
+    {c.evidence_note}
+    {suggestion && <small>Possible registration {suggestion} from nearby traffic. Needs confirmation.</small>}
+  </div>;
+}
 function Status({ c }: { c: Catch }) {
   return (
     <span className={"pill " + c.status}>
@@ -473,14 +486,16 @@ function Binder({
     (c) =>
       (!port || c.airport_icao === port) && (!air || c.airline_icao === air),
   );
-  const verified = catches.filter((c) => c.status === "verified"),
-    completion = new Set(verified.map((c) => c.aircraft_icao)).size;
+  const verified = catches.filter((c) => c.status === "verified");
+  const verifiedCount = s.mine.filter(c=>c.status==="verified").length;
   const pending = s.mine.filter((c) => c.status === "pending_review").length;
+  const spotted=new Set(s.mine.filter(c=>c.status==="pending_review" || c.status==="verified").map(c=>c.aircraft_icao));
   const types = s.types.filter(
     (t) =>
       (!rarity || rarity === t.rarity_tier) &&
       (t.icao + " " + t.family).toLowerCase().includes(search.toLowerCase()),
   );
+  types.sort((a,b)=>Number(spotted.has(b.icao))-Number(spotted.has(a.icao)));
   const filtered = catches.filter(
     (c) =>
       types.some((t) => t.icao === c.aircraft_icao) &&
@@ -493,18 +508,19 @@ function Binder({
       <section className="dexTop">
         <div>
           <h1>My binder</h1>
-          <span><b>{completion} / {s.types.length}</b> types · {verified.length} verified</span>
+          <span><b>{spotted.size} / {s.types.length}</b> types logged · {verifiedCount} verified</span>
         </div>
         <button className="primary" onClick={()=>capture()}><Plus/> Log a catch</button>
-        <progress aria-label="Collected types" value={completion} max={s.types.length || 1}/>
+        <progress aria-label="Logged types" value={spotted.size} max={s.types.length || 1}/>
       </section>
+      <School key={s.id} user={s.id} types={s.types}/>
       <div className="packStrip">
       {s.rewards === null
         ? <p role="status">Rewards unavailable. Tap Refresh to try again.</p>
         : s.rewards.map(pack => <RewardPack key={pack.id} pack={pack} />)}
       </div>
       <div className="tabs dexTabs">
-        {["Collection", "In review", "All catches"].map((title) => (
+        {["Collection", "Sets", "In review", "All catches"].map((title) => (
           <button
             key={title}
             className={shelf === title ? "on" : ""}
@@ -515,6 +531,7 @@ function Binder({
           </button>
         ))}
       </div>
+      {shelf==="Sets" ? <Sets s={s} capture={capture} open={D}/> : <>
       <div className="findPlane"><Search size={16}/>
         <input
           placeholder="Find aircraft"
@@ -614,6 +631,7 @@ function Binder({
           <p>Change your filters or add a new sighting.</p>
         </section>
       )}
+      </>}
       {guide && <div className="backdrop" onClick={()=>inspect("")}>
         <section className="box modal fieldGuide" role="dialog" aria-label="Aircraft guide" onClick={e=>e.stopPropagation()}>
           <div className="row"><strong style={{color:tier[guide.rarity_tier]}}><Sparkles size={16}/> {guide.rarity_tier}</strong><button onClick={()=>inspect("")}>Close</button></div>
@@ -652,10 +670,11 @@ function Binder({
               <p>
                 {open.rejection_reason ||
                   open.review_note ||
-                  open.evidence_note}{" "}
+                  "Awaiting review"}{" "}
                 · No XP or export until verified.
               </p>
             )}
+            {open.status==="pending_review" && <Evidence c={open}/>}
             {open.status === "pending_review" && open.review_note && (
               <Answer c={open} reload={reload} />
             )}
@@ -696,10 +715,42 @@ function Capture({
     U(u);
     return () => URL.revokeObjectURL(u);
   }, [photo]);
+  const [typeQuery,searchType]=useState("");
+  const [model,selectModel]=useState(preset);
+  const [cameraTime,setCameraTime]=useState("");
+  useEffect(()=>{
+    let active=true;
+    setCameraTime("");
+    if(photo) exifr.parse(photo,{reviveValues:false,translateValues:false,pick:["DateTimeOriginal","OffsetTimeOriginal"]}).then(tags=>{
+      if(!active || !tags?.DateTimeOriginal) return;
+      const wall=String(tags.DateTimeOriginal).replace(/^(\d{4}):(\d{2}):(\d{2}) /,"$1-$2-$3T");
+      const date=DateTime.fromISO(wall+(tags.OffsetTimeOriginal||""),{zone:a.tz_iana});
+      if(date.isValid && date.toMillis()<=Date.now()+60000) setCameraTime(date.toFormat("yyyy-MM-dd'T'HH:mm:ss"));
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[photo,a.tz_iana]);
+  const [reg,setReg] = useState("");
+  const [scan,setScan] = useState<string[]>([]);
+  const [scanNote,setScanNote] = useState("");
+  useEffect(()=>{
+    const reader=tailReader();
+    if (!reader || !url) return;
+    let active=true;
+    setScanNote("Reading tail markings on this device…");
+    const timer=setTimeout(()=>{
+      scanPhoto(url,reader).then(values=>{
+        if (!active) return;
+        setScan(values);
+        setScanNote(values.length ? "Check against your photo, then tap to use" : "No clear registration. Enter it if known.");
+      }).catch(()=>{if(active)setScanNote("Scan unavailable. You can enter the registration.");});
+    },150);
+    return ()=>{active=false;clearTimeout(timer);};
+  },[url]);
   function choose(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
+    setScan([]); setScanNote(""); if(photo) setReg("");
     set(undefined); U(""); T(""); F(0);
     if (
       file.size > 8388608 ||
@@ -777,6 +828,7 @@ function Capture({
           {receipt.points} XP {receipt.duplicate ? "· No extra credit" : ""}
         </p>
         {receipt.status === "pending_review" && <button className="secondary" onClick={reload}>Check status</button>}
+        {latest?.status==="pending_review" && <Evidence c={latest}/>}
         {latest?.rejection_reason && <p>{latest.rejection_reason}</p>}
         <button className="primary" onClick={finish}>
           View binder
@@ -837,11 +889,15 @@ function Capture({
         <section className="box">
           <label>
             Aircraft type
-            <select name="type" required defaultValue={preset}>
+            <input type="search" aria-label="Search aircraft types" placeholder="Search name or code" value={typeQuery} onChange={e=>{searchType(e.target.value);selectModel("")}}/>
+          </label>
+          <label>
+            Choose aircraft
+            <select name="type" required value={model} onChange={e=>selectModel(e.target.value)}>
               <option disabled value="">
                 Select type
               </option>
-              {s.types.map((t) => (
+              {s.types.filter(t=>(t.icao+" "+t.family).toLowerCase().includes(typeQuery.trim().toLowerCase())).map((t) => (
                 <option value={t.icao} key={t.icao}>
                   {t.icao} · {t.family}
                 </option>
@@ -861,6 +917,7 @@ function Capture({
               }}
             />
           </label>
+          {cameraTime && cameraTime!==time && <button className="secondary" type="button" onClick={()=>{T(cameraTime);F(0)}}>Use photo time · {cameraTime.replace("T"," ")}</button>}
           {options.length > 1 && (
             <label>
               Clock change · choose offset
@@ -876,13 +933,16 @@ function Capture({
           <div className="filters">
             <label>
               Registration
-              <input name="reg" placeholder="EC-MXV" />
+              <input name="reg" placeholder="EC-MXV" value={reg} autoCapitalize="characters" onChange={e=>setReg(e.target.value.toUpperCase())} />
             </label>
             <label>
               Airline ICAO
               <input name="airline" placeholder="IBE" />
             </label>
           </div>
+          {scanNote && <div className="scanResult"><small>{scanNote}</small>
+            {scan.map(value=><button type="button" className="secondary" aria-pressed={reg===value} key={value} onClick={()=>setReg(value)}>{value}</button>)}
+          </div>}
           <p>
             Check the local time before submitting. Private photos may contain
             GPS metadata. Reviewers see the crop and catch details. Only you can
@@ -937,9 +997,9 @@ function Review({
           <option value="72">Over 3 days</option>
         </select>
         <select aria-label="Confidence" onChange={(e) => C(+e.target.value)}>
-          <option value="1">All confidence</option>
+          <option value="1">All photo scores</option>
           <option value=".95">≤ 95%</option>
-          <option value=".6">≤ 60%</option>
+          <option value=".6">≤ 60% or unscored</option>
         </select>
       </div>
       {!items.length && (
@@ -1013,9 +1073,7 @@ function ReviewItem({ s, c, done }: { s: State; c: Catch; done: () => void }) {
             .toFormat("ZZ")}
           )
         </p>
-        <p>
-          {Math.round(c.confidence * 100)}% · {c.evidence_note}
-        </p>
+        <Evidence c={c}/>
         {c.review_note && <p>Requested · {c.review_note}</p>}
         {c.reply && <p>Reply · {c.reply}</p>}
       </div>

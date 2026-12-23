@@ -82,8 +82,8 @@ export function match(
       return [
         {
           hex,
-          type: p.t,
-          registration: p.r,
+          type: p.t?.trim().toUpperCase() || undefined,
+          registration: p.r?.trim().toUpperCase() || undefined,
           airline: flight?.match(/^([A-Z]{3})\d/)?.[1],
           callsign: flight,
           km: +dist.toFixed(2),
@@ -96,6 +96,31 @@ export function match(
       (a, b) => a.km + Math.abs(a.delta) / 10 - b.km - Math.abs(b.delta) / 10,
     );
 }
+const tail = (value?: string) => value?.replace(/[- ]/g,"").toUpperCase();
+type Frames = ReturnType<typeof match>;
+
+// Keep unknown types as potential competitors. Deduplicate feed sightings before
+// truncating the reviewer list. Conflicting feed identities cannot auto-verify.
+export function shortlist(type:string, frames:Frames) {
+  const unique = new Map<string,Frames[number]>();
+  for (const f of [...frames].sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta))) {
+    const prev = unique.get(f.hex);
+    if (!prev) unique.set(f.hex,{...f});
+    else if ((prev.type && f.type && prev.type!==f.type) ||
+             (prev.registration && f.registration && tail(prev.registration)!==tail(f.registration)) ||
+             (prev.callsign && f.callsign && prev.callsign!==f.callsign)) {
+      prev.type=undefined;
+      prev.registration=undefined;
+      prev.callsign=undefined;
+      prev.airline=undefined;
+      (prev as {conflict?:boolean}).conflict=true;
+    }
+  }
+  const fixes = [...unique.values()];
+  const plausible = fixes.filter(f=>!f.type || f.type===type);
+  return (plausible.length ? plausible : fixes).slice(0,3);
+}
+
 export function evaluate(
   s: z.infer<typeof submission>,
   a: Port,
@@ -111,13 +136,16 @@ export function evaluate(
   );
   const stamp = Date.parse(s.captured);
   const reasons: string[] = [];
+  const checks: string[] = [];
   if (
     time === null ||
     Math.abs(time - stamp) > 30000 ||
     Math.abs(now - stamp) > 90000 ||
     Math.abs(now - time) > 90000
   )
-    reasons.push("Missing, ambiguous or mismatched capture time");
+    reasons.push(time===null ? "Camera time unavailable" :
+      Math.abs(time-stamp)>30000 ? "Camera time differs" : "Outside live tracking window");
+  else checks.push("Camera time");
   const { latitude: lat, longitude: lon } = exif;
   if (
     typeof lat !== "number" ||
@@ -125,8 +153,10 @@ export function evaluate(
     !(Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && km(a, lat, lon) <= 8)
   )
     reasons.push("Airport location unconfirmed");
+  else checks.push("Airport GPS");
   if (!ai || ai.ambiguous || ai.confidence < 0.95 || ai.type !== s.type)
-    reasons.push(ai ? "Photo needs confirmation" : "Detector unavailable");
+    reasons.push(!ai ? "Detector unavailable" : ai.type!==s.type ? "Photo type differs" : "Photo needs confirmation");
+  else checks.push("Photo type");
   const [m] = candidates;
   if (
     candidates.length !== 1 ||
@@ -134,13 +164,18 @@ export function evaluate(
     time === null ||
     Math.abs(m.delta + (stamp - time) / 1000) > 45 ||
     (s.hex && s.hex !== m.hex) ||
-    (s.registration && s.registration !== m.registration) ||
+    (s.registration && tail(s.registration) !== tail(m.registration)) ||
     (s.airline && s.airline !== m.airline)
   )
-    reasons.push("No unique matching ADS-B fix");
+    reasons.push(candidates.length>1 ? "Multiple possible aircraft" :
+      !m ? "No live ADS-B match" :
+      s.registration && m.registration && tail(s.registration)!==tail(m.registration) ?
+        "Registration differs from ADS-B" : "ADS-B identity or timing unconfirmed");
+  else checks.push(m.registration ? "ADS-B "+m.registration : "ADS-B type");
+  const photoScore = ai && ai.type===s.type && !ai.ambiguous ? ai.confidence : 0;
   return {
-    confidence: ai?.confidence ?? 0,
+    confidence: photoScore,
     eligible: !reasons.length,
-    note: reasons.join(" · ") || "Photo, location, time and ADS-B agree",
+    note: [checks.length+"/4 checks passed",...checks,...reasons].join(" · "),
   };
 }

@@ -43,7 +43,8 @@ try {
   await shot("binder");
   await click("Filters");
   await p.getByLabel("Rarity").selectOption("Legendary");
-  assert.equal(await p.locator(".tile").count(), 1);
+  assert(await p.locator(".tile").count() > 0);
+  assert.equal(await p.locator(".tile:not([aria-label*=Legendary])").count(), 0);
   await p.getByLabel("Rarity").selectOption("");
   await click("Filters");
   await click("In review");

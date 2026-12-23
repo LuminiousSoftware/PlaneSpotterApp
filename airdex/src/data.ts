@@ -1,3 +1,4 @@
+import { fleet } from "./fleet";
 import { db } from "./client";
 import { DateTime } from "luxon";
 export type Airport = {
@@ -193,19 +194,7 @@ export function sample(): State {
       name: "London Heathrow",
     },
   ];
-  const types = [
-    ["A359", "Airbus A350-900", "Epic"],
-    ["B738", "Boeing 737-800", "Common"],
-    ["A320", "Airbus A320", "Common"],
-    ["A388", "Airbus A380", "Legendary"],
-    ["B789", "Boeing 787-9", "Rare"],
-    ["A319", "Airbus A319", "Common"],
-  ].map(([icao, family, rarity_tier]) => ({
-    icao,
-    family,
-    rarity_tier,
-    wake_category: "M",
-  }));
+  const types = fleet;
   const mine: Catch[] = types.slice(0, 3).map((t, i) => {
     const path = ["/jet.jpg", "/liner.jpg", "/runway.jpg"][i],
       time = new Date(Date.now() - (i + 1) * 3600000).toISOString();
