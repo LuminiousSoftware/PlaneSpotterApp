@@ -62,8 +62,8 @@ try {
     mimeType: "image/jpeg",
     buffer: Buffer.alloc(8388609),
   });
-  await p.getByText("Use JPEG or PNG up to 8 MB.").waitFor();
-  assert.equal(await p.getByAltText("Selected aircraft").count(), 0);
+  await p.getByText(/Previous photo kept/).waitFor();
+  assert.equal(await p.getByAltText("Selected aircraft").count(), 1);
   await click("Ranks");
   await shot("ranks");
   await click("Review");
