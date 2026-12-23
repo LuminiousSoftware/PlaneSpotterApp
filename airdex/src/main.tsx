@@ -1,3 +1,4 @@
+import {preparePhoto} from "./photo";
 import {Spotting} from "./Spotting";
 import {suggested} from "./region";
 import { Sets } from "./Sets";
@@ -274,9 +275,12 @@ function App() {
     [rev, refresh] = useState(0),
     [preset, setPreset] = useState(""),
     [selected, select] = useState("");
+  const [draft,keep]=useState(false);
+  const [session,newSession]=useState(0);
   const reload = () => refresh((n) => n + 1);
   useEffect(() => {
     const { data } = db.auth.onAuthStateChange((event, session) => {
+      if(event==="SIGNED_OUT"){keep(false);setPreset("");go(0);set(undefined);}
       if (event !== "TOKEN_REFRESHED") identify(session?.user.id ?? "");
     });
     return () => data.subscription.unsubscribe();
@@ -335,6 +339,7 @@ function App() {
   }, [s]);
   function exit() {
     if (id !== "sample") void db.auth.signOut({ scope: "local" });
+    keep(false);
     identify("");
     set(undefined);
     go(0);
@@ -369,7 +374,7 @@ function App() {
     );
   const preview = s.id === "sample";
   function change(i: number) {
-    if(i!==1) setPreset("");
+    if(i!==1 && !draft) setPreset("");
     go(i);
     window.scrollTo(0, 0);
   }
@@ -437,16 +442,18 @@ function App() {
             <button onClick={reload}>Retry</button>
           </div>
         )}
+        {(page===1 || draft) && <div hidden={page!==1}>
+          <Capture key={s.id+session} visible={page===1} keep={keep} preset={preset} s={s} reload={reload} finish={() => {keep(false);setPreset("");newSession(v=>v+1);change(0)}} />
+        </div>}
+        {draft && page!==1 && <button className="secondary" onClick={()=>change(1)}>Return to catch</button>}
         {page === 0 ? (
           <Binder
             reload={reload}
             s={s}
-            capture={(code = "") => {setPreset(code);change(1)}}
+            capture={(code = "") => {if(!draft)setPreset(code);change(1)}}
             studio={studio}
           />
-        ) : page === 1 ? (
-          <Capture preset={preset} s={s} reload={reload} finish={() => change(0)} />
-        ) : page === 2 ? (
+        ) : page === 1 ? null : page === 2 ? (
           <Challenges s={s} reload={reload} />
         ) : page === 3 ? (
           <Studio key={selected} s={s} initial={selected} />
@@ -691,6 +698,8 @@ function Binder({
   );
 }
 function Capture({
+  visible,
+  keep,
   preset,
   s,
   reload,
@@ -698,6 +707,8 @@ function Capture({
 }: {
   s: State;
   reload: () => void;
+  visible:boolean;
+  keep:(value:boolean)=>void;
   preset: string;
   finish: () => void;
 }) {
@@ -752,31 +763,30 @@ function Capture({
     },150);
     return ()=>{active=false;clearTimeout(timer);};
   },[url]);
-  function choose(e: React.ChangeEvent<HTMLInputElement>) {
+  const [preparing,prepare]=useState(false);
+  const [converted,convertedPhoto]=useState(false);
+  async function choose(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || busy || preparing) return;
     e.target.value = "";
-    setScan([]); setScanNote(""); if(photo) setReg("");
-    set(undefined); U(""); T(""); F(0);
-    if (
-      file.size > 8388608 ||
-      !["image/jpeg", "image/png"].includes(file.type)
-    ) {
-      say("Use JPEG or PNG up to 8 MB.");
-      return;
-    }
-    say("");
-    set(file);
-    T(
-      DateTime.fromMillis(Math.min(file.lastModified || Date.now(), Date.now()))
-        .setZone(a.tz_iana)
-        .toFormat("yyyy-MM-dd'T'HH:mm:ss"),
-    );
+    keep(true); prepare(true); say("");
+    try {
+      const ready=await preparePhoto(file);
+      convertedPhoto(ready!==file);
+      setScan([]); setScanNote(""); if(photo) setReg("");
+      set(ready); F(0);
+      T(DateTime.fromMillis(Math.min(file.lastModified || Date.now(), Date.now()))
+        .setZone(a.tz_iana).toFormat("yyyy-MM-dd'T'HH:mm:ss"));
+    } catch (error){
+      say(errorMsg(error)+(photo?" Previous photo kept.":""));
+      keep(!!photo);
+    } finally { prepare(false); }
   }
   const dt = DateTime.fromISO(time, { zone: a.tz_iana }),
     options = dt.isValid ? dt.getPossibleOffsets() : [];
   async function send(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy || preparing) return;
     if (!port) return say("Choose your airport first.");
     if (!photo) return say("Choose a photo first.");
     wait(true);
@@ -804,11 +814,12 @@ function Capture({
       const body = new FormData();
       body.append("metadata", JSON.stringify(metadata.data));
       body.append("photo", photo);
-      const { data, error } = await db.functions.invoke("ingest", { body });
+      const { data, error } = await db.functions.invoke("ingest", { body, timeout:45000 });
       if (error) {
         const res = await error.context?.json?.().catch(() => null);
-        throw Error(res?.error || error.message);
+        throw Error(res?.error || "Upload unconfirmed. Keep this screen open and retry with the same photo when connected.");
       }
+      if (!data?.id || !data?.status) throw Error("No receipt received. Retry with the same photo.");
       done(data);
       reload();
     } catch (err) {
@@ -817,6 +828,12 @@ function Capture({
       wait(false);
     }
   }
+  useEffect(()=>{
+    if(visible && initialReceipt){
+      keep(false);
+      window.scrollTo(0,0);
+    }
+  },[visible,initialReceipt,keep]);
   const latest = s.mine.find(c => c.id === initialReceipt?.id);
   const receipt = initialReceipt && latest
     ? {...initialReceipt, status: latest.status, points: latest.points_awarded}
@@ -852,7 +869,7 @@ function Capture({
               <MapPin size={16} /> Airport
             </span>
             <select
-              required value={port}
+              disabled={busy||preparing} required value={port}
               onChange={(e) => {
                 P(e.target.value);
                 const zone=s.airports.find(x=>x.icao===e.target.value)?.tz_iana;
@@ -868,6 +885,8 @@ function Capture({
               ))}
             </select>
           </label>
+          {preparing && <small role="status">Preparing photo…</small>}
+          {converted && <small>Using a smaller JPEG copy. Check the capture time before submitting.</small>}
           <div className="drop">
             {url ? (
               <img alt="Selected aircraft" src={url} />
@@ -875,7 +894,7 @@ function Capture({
               <>
                 <ScanLine size={60} />
                 <strong>Frame the whole aircraft</strong>
-                <small>JPEG or PNG · 8 MB max · 14 MP max</small>
+                <small>Large photos resize on this device</small>
               </>
             )}
           </div>
@@ -887,7 +906,8 @@ function Capture({
                 <input
                   type="file"
                   aria-label={title}
-                  accept="image/jpeg,image/png"
+                  disabled={busy || preparing}
+                  accept={i ? "image/jpeg,image/png,image/heic,image/heif" : "image/jpeg,image/png"}
                   capture={i ? undefined : "environment"}
                   onChange={choose}
                 />
@@ -958,7 +978,7 @@ function Capture({
             access the original.
           </p>
           {msg && <div role="alert">{msg}</div>}
-          <button disabled={busy || s.id === "sample"} className="primary">
+          <button disabled={busy || preparing || s.id === "sample"} className="primary">
             {busy
               ? "Checking evidence…"
               : s.id === "sample"
@@ -968,6 +988,7 @@ function Capture({
           </button>
         </section>
       </form>
+      {photo && !busy && !preparing && <button onClick={finish}>Discard draft</button>}
     </>
   );
 }

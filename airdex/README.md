@@ -97,3 +97,11 @@ Pick a home airport in Binder or Ranks. Only the owner can edit this setting. Th
 Collected and verified photos in the chosen region count toward the passport, consecutive spotting days and four weekly missions. Weekly totals and perfect weeks are derived from photo history using the currently selected home airport and Monday midnight there. Changing home recalculates those totals. Ranked XP is independent.
 
 Deploy supabase/functions/nearby with its deno.json import map and the same gateway setting as ingest. The handler validates user tokens with Supabase Auth and reads the home airport under the caller's permissions. It sends fixed airport coordinates to ADSB.lol, never the device position. The Nearby panel refreshes every 20 seconds while open. Bearings and distances are relative to the airport. Coverage depends on receivers and aircraft metadata. The capture shortcut suggests a type only, leaving the registration for the spotter to confirm.
+
+### Field capture in 1.3.1
+
+The capture form prepares a JPEG copy on device for oversized photos, images over 4 MP and browser-decodable HEIC/HEIF files. Scaled JPEGs keep the original EXIF segment when available and normalize rotation. Converted HEIC/PNG files can lose GPS and camera time, so check the airport and capture time. The server upload limits still apply. Keep originals in Photos.
+
+An unfinished catch stays in memory across tab changes while signed in. Closing or reloading the app can lose it. A timeout does not guarantee the server failed, so retry using the same image to let the database deduplicate it.
+
+Run `FIELD_TEST=1 TEST_COLLECT=1 node tests/rewards.mjs` after building to exercise a 24 MP test JPEG, invalid replacement, simulated network loss, tab switching and a successful retry in WebKit.

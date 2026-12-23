@@ -231,6 +231,7 @@ function Traffic({
       try {
         const { error, data } = await db.functions.invoke("nearby", {
           body: {},
+          timeout: 12000,
         });
         if (!active || seq !== turn) return;
         if (
@@ -254,9 +255,16 @@ function Traffic({
     }
     check();
     const timer = setInterval(check, 20000);
+    const expiry = setInterval(()=>{
+      update(current=>current?.some(r=>Date.now()-r.at>60000)
+        ? current.filter(r=>Date.now()-r.at<=60000) : current);
+    },1000);
+    window.addEventListener("online",check);
     document.addEventListener("visibilitychange", check);
     return () => {
       active = false;
+      clearInterval(expiry);
+      window.removeEventListener("online",check);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
     };
