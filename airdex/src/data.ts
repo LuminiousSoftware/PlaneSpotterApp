@@ -44,6 +44,7 @@ export type Catch = {
   rejection_reason?: string;
 };
 export type Player = {
+  home_airport?:string|null;
 
   handle: string;
   rank_tier: string;
@@ -129,7 +130,7 @@ async function rows(table: string, filters: Record<string, string> = {}) {
   }
 }
 export async function load(id: string): Promise<State | null> {
-  const profile = unwrap(
+  const profile = unwrap<Player | null>(
     await db.from("users").select("*").eq("id", id).maybeSingle(),
   );
   if (!profile) return null;
@@ -152,6 +153,7 @@ export async function load(id: string): Promise<State | null> {
   const weeks = challenges
     .filter(
       (w) =>
+        (!w.airport_icao || w.airport_icao===profile.home_airport) &&
         Date.parse(w.starts_at) <= Date.now() &&
         Date.parse(w.ends_at) > Date.now(),
     )

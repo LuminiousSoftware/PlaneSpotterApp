@@ -27,7 +27,13 @@ async function player(handle, founder) {
       await c.query("select set_config('request.jwt.claim.sub',$1,true)",[id]);
       await c.query("set local role authenticated");
       if (path.endsWith("/token")) json={access_token:"test-only",refresh_token:"fixture",expires_in:3600,token_type:"bearer",user:{id}};
-      if (path.endsWith("/users")) json=(await c.query("select * from users")).rows;
+      if (path.endsWith("/airports")) json=(await c.query("select * from airports")).rows;
+      if (path.endsWith("/aircraft_types")) json=(await c.query("select * from aircraft_types")).rows;
+      if (path.endsWith("/nearby")) json={code:"EFHK",rows:[{type:"A321",tail:"OH-AAA",flight:"FIN123",at:Date.now(),km:3,bearing:"NW",alt:500,speed:150}]};
+      if (path.endsWith("/users") && route.request().method()==="PATCH"){
+        const {home_airport}=route.request().postDataJSON();
+        json=(await c.query("update users set home_airport=$1 where id=$2 returning home_airport",[home_airport,id])).rows[0];
+      } else if (path.endsWith("/users")) json=(await c.query("select * from users")).rows;
       if (path.endsWith("/weekly_challenges")) json=(await c.query("select * from weekly_challenges")).rows;
       if (path.endsWith("/airdex_action")) {
         const {op,d}=route.request().postDataJSON();
@@ -53,7 +59,19 @@ const tap=(p,name)=>p.getByRole("button",{name,exact:true}).click();
 const refresh=p=>p.getByTitle("Refresh",{exact:true}).click();
 try {
   const a=await player("luminious",true), b=await player("wingtip",false);
+  await a.getByLabel("Home region and airport").selectOption("EFHK");
+  await a.getByText("Home runway · HEL").waitFor();
+  assert.equal(await b.getByLabel("Home region and airport").inputValue(),"");
+  await a.getByText("Nearby",{exact:true}).click();
+  await a.getByText(/FIN123/).waitFor();
+  await a.getByText(/Show only types/).click();
+  await a.getByText(/FIN123/).click();
+  assert.equal(await a.locator('select[name="type"]').inputValue(),"A321");
+  assert.equal(await a.locator('select:has(option[value="EFHK"])').first().inputValue(),"EFHK");
   await tap(a,"Ranks");
+  await a.getByText("Home runway · HEL").waitFor();
+  assert.equal(await a.getByText(/Widebody at Málaga/).count(),0);
+  console.log("PASS regional quests, nearby fixture and capture handoff");
   await a.getByText("Founding Spotter",{exact:true}).waitFor();
   await a.screenshot({path:"/tmp/air-ranks105.png"});
   await tap(a,"First sighting");

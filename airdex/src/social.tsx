@@ -1,3 +1,4 @@
+import {Spotting} from "./Spotting";
 import { Skyline } from "./Skyline";
 import { Badges } from "./Friends";
 import {saveFile, exportID, native} from "./platform";
@@ -73,9 +74,10 @@ export function Challenges({ s, reload }: { s: State; reload: () => void }) {
               <progress aria-label="Rank progress" max={next || s.profile.xp || 1} value={s.profile.xp} />
             </div>
           </section>
+          <Spotting s={s} reload={reload}/>
           <Badges s={s}/>
           <section className="missions">
-            <h2>Weekly challenges</h2>
+            <h2>Ranked weekly challenges</h2>
             {s.weeks.length ? (
               <small><CalendarDays size={14}/> Resets {new Date(s.weeks[0].ends_at).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"UTC"})} UTC</small>
             ) : <p>No current challenges.</p>}

@@ -58,6 +58,18 @@ try {
   await action(r1,"friend_remove",first);
   assert.deepEqual(await contacts(owner), []);
   console.log("PASS two-way friend lifecycle and third-party isolation");
+  await pool.query("select airdex.week(now())");
+  const home=(u,airport)=>as(u,"update users set home_airport=$1 where id=$2 returning home_airport",[airport,u]);
+  const localQuests=u=>as(u,"select * from weekly_challenges where airport_icao='LEMG'");
+  assert.equal((await localQuests(owner)).length,0);
+  assert.equal((await home(owner,"EFHK"))[0].home_airport,"EFHK");
+  await home(r1,"LEMG");
+  assert.equal((await localQuests(owner)).length,0);
+  assert.ok((await localQuests(r1)).length);
+  assert.equal((await as(owner,"update users set home_airport='LEMG' where id=$1 returning *",[r1])).length,0);
+  await assert.rejects(as(owner,"update users set xp=5000"),/permission denied/);
+  await assert.rejects(home(owner,"XXXX"),/foreign key/);
+  console.log("PASS account region isolation, airport quest visibility and XP protection");
   const payload = {
     id,
     airport: "LEMG",

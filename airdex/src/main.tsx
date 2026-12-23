@@ -1,3 +1,5 @@
+import {Spotting} from "./Spotting";
+import {suggested} from "./region";
 import { Sets } from "./Sets";
 import { School } from "./School";
 import exifr from "exifr";
@@ -123,7 +125,7 @@ function Welcome({
             verified catches.
           </p>
         </div>
-        <div className="coords">36°40′ N　 04°29′ W　 /　 MÁLAGA</div>
+        <div className="coords">AIRDEX　 /　 FIELD LOG</div>
       </div>
       <div className="entry">
         <form onSubmit={submit}>
@@ -513,6 +515,7 @@ function Binder({
         <button className="primary" onClick={()=>capture()}><Plus/> Log a catch</button>
         <progress aria-label="Logged types" value={spotted.size} max={s.types.length || 1}/>
       </section>
+      <Spotting s={s} capture={capture} reload={reload}/>
       <School key={s.id} user={s.id} types={s.types}/>
       <div className="packStrip">
       {s.rewards === null
@@ -698,7 +701,7 @@ function Capture({
   preset: string;
   finish: () => void;
 }) {
-  const [port, P] = useState(localStorage.getItem("airdex.airport") || "LEMG"),
+  const [port, P] = useState(suggested(s)?.icao || (s.airports.length===1 || s.id==="sample" ? s.airports[0].icao : "")),
     [photo, set] = useState<File>(),
     [url, U] = useState(""),
     [msg, say] = useState(""),
@@ -774,6 +777,7 @@ function Capture({
     options = dt.isValid ? dt.getPossibleOffsets() : [];
   async function send(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!port) return say("Choose your airport first.");
     if (!photo) return say("Choose a photo first.");
     wait(true);
     say("");
@@ -848,13 +852,15 @@ function Capture({
               <MapPin size={16} /> Airport
             </span>
             <select
-              value={a.icao}
+              required value={port}
               onChange={(e) => {
                 P(e.target.value);
-                localStorage.setItem("airdex.airport", e.target.value);
+                const zone=s.airports.find(x=>x.icao===e.target.value)?.tz_iana;
+                if(time && zone) T(dt.setZone(zone).toFormat("yyyy-MM-dd'T'HH:mm:ss"));
                 F(0);
               }}
             >
+              <option disabled value="">Choose airport</option>
               {s.airports.map((a) => (
                 <option key={a.icao} value={a.icao}>
                   {a.iata} · {a.name}

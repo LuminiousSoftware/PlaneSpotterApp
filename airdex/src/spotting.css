@@ -1,0 +1,172 @@
+.spotting {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid #285064;
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 100% 0, #154150, transparent 65%), #0f2232;
+}
+.baseLine,
+.baseLine strong,
+.spotTabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.baseLine > svg {
+  color: #74ead1;
+  flex-shrink: 0;
+}
+.baseLine label {
+  min-width: 0;
+  flex: 1;
+  letter-spacing: 1.6px;
+  font-size: 10px;
+  font-weight: 800;
+  gap: 0;
+  color: #83d9cd;
+}
+.baseLine select {
+  font-size: 15px;
+  min-height: 40px;
+  padding: 0 2px;
+  background: transparent;
+  border: none;
+  color: white;
+  font-weight: 700;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.baseLine strong {
+  color: var(--gold);
+  gap: 3px;
+}
+.spotTabs button {
+  flex: 1;
+  background: #ffffff0b;
+  font-size: 13px;
+  border: 1px solid #ffffff14;
+  gap: 5px;
+}
+.spotTabs button[aria-expanded="true"] {
+  background: #194740;
+  color: #8cffdc;
+}
+.spotTabs button svg:last-child {
+  width: 14px;
+}
+.spotting p {
+  font-size: 12px;
+  color: #b1c9d8;
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.questGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 12px;
+}
+.questGrid > div,
+.stamps span {
+  border-radius: 11px;
+  background: #071929;
+  padding: 10px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.questGrid b {
+  display: block;
+  color: var(--gold);
+  font: 700 17px var(--head);
+  height: 26px;
+}
+.questGrid progress {
+  display: block;
+  margin: 10px 0 0;
+  width: 100%;
+  height: 5px;
+}
+.spotting .earned,
+.earned b {
+  background: #12443f;
+  color: #89ffdf;
+}
+.spotting summary {
+  font-weight: bold;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 9px 0;
+}
+.stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.spotting .primary,
+.spotting .secondary {
+  width: 100%;
+}
+.radarList {
+  max-height: 360px;
+  overflow: auto;
+}
+.radarList button {
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+  border-top: 1px solid #ffffff19;
+  border-radius: 0;
+  font-size: 14px;
+  padding: 9px 2px;
+}
+.radarList button svg {
+  width: 39px;
+  height: 39px;
+}
+.radarList button div:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+.radarList small {
+  display: block;
+  font-weight: 500;
+  margin-top: 3px;
+  font-size: 11px;
+}
+.radarList em {
+  font-size: 10px;
+  color: #65fbd2;
+  font-style: normal;
+}
+.regionMedals {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #c1d8e7;
+  font-size: 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #ffffff20;
+  padding: 4px 0 12px;
+}
+.regionMedals b {
+  color: #ffd675;
+}
+.radarList .newOnly {
+  background: #1b3d51;
+  color: #b5edff;
+  border-radius: 12px;
+  font-size: 12px;
+  justify-content: center;
+  text-align: center;
+  margin: 0 0 6px;
+}
+.radarList .newOnly[aria-pressed="true"] {
+  color: #8cffdc;
+  background: #194740;
+}
+.radarList button div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
